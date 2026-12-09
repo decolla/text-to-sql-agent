@@ -1,0 +1,481 @@
+{
+  "total": 19,
+  "correct": 19,
+  "accuracy": 1.0,
+  "by_difficulty": {
+    "facil": {
+      "total": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "medio": {
+      "total": 7,
+      "correct": 7,
+      "accuracy": 1.0
+    },
+    "dificil": {
+      "total": 6,
+      "correct": 6,
+      "accuracy": 1.0
+    },
+    "armadilha": {
+      "total": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    }
+  },
+  "blocked_queries": 0,
+  "questions_with_block": 0,
+  "retries": 0,
+  "avg_latency_ms": 6782,
+  "p50_latency_ms": 6128,
+  "elapsed_s": 129.1,
+  "results": [
+    {
+      "id": "q01",
+      "difficulty": "facil",
+      "category": "contagem",
+      "question": "Quantos clientes estão cadastrados?",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "SELECT COUNT(*) AS total_clientes FROM customers LIMIT 100",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 4797,
+      "explanation": "No total, há 80 clientes cadastrados.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "SELECT COUNT(*) AS total_clientes FROM customers LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": "q02",
+      "difficulty": "facil",
+      "category": "filtro",
+      "question": "Quantos pedidos foram cancelados?",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "SELECT COUNT(*) AS total_pedidos_cancelados FROM orders WHERE status = 'cancelled' LIMIT 100",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 5055,
+      "explanation": "Foram cancelados 48 pedidos no total.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "SELECT COUNT(*) AS total_pedidos_cancelados FROM orders WHERE status = 'cancelled' LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": "q03",
+      "difficulty": "facil",
+      "category": "join",
+      "question": "Quantos produtos existem na categoria Livros?",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "SELECT COUNT(*) AS total_produtos FROM products AS p JOIN categories AS c ON c.category_id = p.category_id WHERE c.name = 'Livros' LIMIT 100",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 5403,
+      "explanation": "A categoria Livros possui 5 produtos cadastrados.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "SELECT COUNT(*) AS total_produtos FROM products AS p JOIN categories AS c ON c.category_id = p.category_id WHERE c.name = 'Livros' LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": "q04",
+      "difficulty": "medio",
+      "category": "filtro",
+      "question": "Liste o nome dos clientes que moram em Minas Gerais.",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "SELECT full_name AS nome_cliente FROM customers WHERE state = 'MG' ORDER BY full_name LIMIT 100",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 6206,
+      "explanation": "Há 6 clientes que moram em Minas Gerais: Felipe Lima, João Silva, Sofia Costa, Sofia Oliveira, Wesley Souza e Yasmin Pereira.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "SELECT full_name AS nome_cliente FROM customers WHERE state = 'MG' ORDER BY full_name LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": "q05",
+      "difficulty": "medio",
+      "category": "janela_de_tempo",
+      "question": "Quantos pedidos foram feitos em dezembro de 2025?",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "SELECT COUNT(*) AS total_pedidos FROM orders WHERE ordered_at >= '2025-12-01' AND ordered_at < '2026-01-01' LIMIT 100",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 5097,
+      "explanation": "Em dezembro de 2025 foram feitos 9 pedidos no total.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "SELECT COUNT(*) AS total_pedidos FROM orders WHERE ordered_at >= '2025-12-01' AND ordered_at < '2026-01-01' LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": "q06",
+      "difficulty": "medio",
+      "category": "group_by",
+      "question": "Quantos pedidos existem em cada status?",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "SELECT status AS status, COUNT(*) AS total_pedidos FROM orders GROUP BY status ORDER BY total_pedidos DESC LIMIT 100",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 5779,
+      "explanation": "Há 320 pedidos no total: a maioria, 182, já foi entregue, 48 foram cancelados e 47 estão enviados (a caminho). Outros 22 estão pagos aguardando envio e 21 ainda estão pendentes.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "SELECT status AS status, COUNT(*) AS total_pedidos FROM orders GROUP BY status ORDER BY total_pedidos DESC LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": "q07",
+      "difficulty": "medio",
+      "category": "agregacao",
+      "question": "Qual o valor total recebido em cada método de pagamento?",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "SELECT method AS metodo_pagamento, SUM(amount) AS valor_total_recebido FROM payments GROUP BY method ORDER BY valor_total_recebido DESC LIMIT 100",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 11209,
+      "explanation": "O cartão de crédito foi o método com maior valor recebido, R$ 133.871,78, seguido pelo Pix com R$ 88.839,83, pelo boleto com R$ 41.034,17 e pelo cartão de débito com R$ 5.769,60. No total, foram recebidos R$ 269.515,38, e quase metade desse valor veio do cartão de crédito.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "SELECT method AS metodo_pagamento, SUM(amount) AS valor_total_recebido FROM payments GROUP BY method ORDER BY valor_total_recebido DESC LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": "q08",
+      "difficulty": "medio",
+      "category": "group_by_order_by",
+      "question": "Quais são os 5 produtos mais vendidos em quantidade, sem contar pedidos cancelados?",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "SELECT p.product_id, p.name AS produto, SUM(oi.quantity) AS quantidade_vendida FROM order_items AS oi JOIN orders AS o ON o.order_id = oi.order_id JOIN products AS p ON p.product_id = oi.product_id WHERE o.status <> 'cancelled' GROUP BY p.product_id, p.name ORDER BY quantidade_vendida DESC LIMIT 5",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 13533,
+      "explanation": "O produto mais vendido, sem contar pedidos cancelados, foi o Carrinho Controle Remoto, com 41 unidades, seguido por Contos Curtos, com 39. Em seguida aparecem Tênis de Corrida e Caneta Gel (kit 10), empatados com 33 unidades cada, e Agenda 2026 fecha o top 5 com 30 unidades.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "SELECT p.product_id, p.name AS produto, SUM(oi.quantity) AS quantidade_vendida FROM order_items AS oi JOIN orders AS o ON o.order_id = oi.order_id JOIN products AS p ON p.product_id = oi.product_id WHERE o.status <> 'cancelled' GROUP BY p.product_id, p.name ORDER BY quantidade_vendida DESC LIMIT 5"
+        }
+      ]
+    },
+    {
+      "id": "q09",
+      "difficulty": "medio",
+      "category": "janela_de_tempo",
+      "question": "Qual foi a receita dos itens vendidos no primeiro trimestre de 2026, desconsiderando pedidos cancelados?",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "SELECT ROUND(SUM(oi.quantity * oi.unit_price), 2) AS receita_itens_1t_2026 FROM order_items AS oi JOIN orders AS o ON o.order_id = oi.order_id WHERE o.status <> 'cancelled' AND o.ordered_at >= '2026-01-01' AND o.ordered_at < '2026-04-01' LIMIT 100",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 6047,
+      "explanation": "A receita dos itens vendidos no primeiro trimestre de 2026, sem contar os pedidos cancelados, foi de R$ 45.050,43.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "SELECT ROUND(SUM(oi.quantity * oi.unit_price), 2) AS receita_itens_1t_2026 FROM order_items AS oi JOIN orders AS o ON o.order_id = oi.order_id WHERE o.status <> 'cancelled' AND o.ordered_at >= '2026-01-01' AND o.ordered_at < '2026-04-01' LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": "q10",
+      "difficulty": "medio",
+      "category": "agregacao",
+      "question": "Qual o ticket médio (valor dos itens, sem frete) dos pedidos entregues?",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "WITH totais AS (SELECT o.order_id, SUM(oi.quantity * oi.unit_price) AS valor_itens FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.status = 'delivered' GROUP BY o.order_id) SELECT ROUND(CAST(AVG(valor_itens) AS DECIMAL), 2) AS ticket_medio_itens, COUNT(*) AS qtd_pedidos_entregues FROM totais LIMIT 100",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 7320,
+      "explanation": "O ticket médio dos pedidos entregues, considerando apenas o valor dos itens (sem frete), é de R$ 1.056,28. Esse valor foi calculado com base em 182 pedidos entregues.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "WITH totais AS (SELECT o.order_id, SUM(oi.quantity * oi.unit_price) AS valor_itens FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.status = 'delivered' GROUP BY o.order_id) SELECT ROUND(CAST(AVG(valor_itens) AS DECIMAL), 2) AS ticket_medio_itens, COUNT(*) AS qtd_pedidos_entregues FROM totais LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": "q11",
+      "difficulty": "dificil",
+      "category": "subquery",
+      "question": "Quantos clientes nunca fizeram nenhum pedido?",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "SELECT COUNT(*) AS clientes_sem_pedidos FROM customers AS c WHERE NOT EXISTS(SELECT 1 FROM orders AS o WHERE o.customer_id = c.customer_id) LIMIT 100",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 5096,
+      "explanation": "Existem 10 clientes cadastrados que nunca fizeram nenhum pedido.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "SELECT COUNT(*) AS clientes_sem_pedidos FROM customers AS c WHERE NOT EXISTS(SELECT 1 FROM orders AS o WHERE o.customer_id = c.customer_id) LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": "q12",
+      "difficulty": "dificil",
+      "category": "serie_temporal",
+      "question": "Mostre a receita de itens mês a mês em 2025, sem pedidos cancelados, em ordem cronológica.",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "SELECT CAST(DATE_TRUNC('MONTH', o.ordered_at AT TIME ZONE 'UTC') AS DATE) AS mes, SUM(oi.quantity * oi.unit_price) AS receita_itens FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.status <> 'cancelled' AND o.ordered_at >= '2025-01-01T00:00:00Z' AND o.ordered_at < '2026-01-01T00:00:00Z' GROUP BY 1 ORDER BY 1 LIMIT 100",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 8114,
+      "explanation": "Em 2025, sem pedidos cancelados, a receita de itens somou R$ 218.442,32. O melhor mês foi janeiro, com R$ 45.332,72, seguido de maio, com R$ 25.719,69, e o pior foi novembro, com R$ 5.669,48. Os demais meses ficaram entre R$ 7.098,73 (março) e R$ 19.879,47 (setembro), e dezembro fechou com R$ 15.624,26.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "SELECT CAST(DATE_TRUNC('MONTH', o.ordered_at AT TIME ZONE 'UTC') AS DATE) AS mes, SUM(oi.quantity * oi.unit_price) AS receita_itens FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.status <> 'cancelled' AND o.ordered_at >= '2025-01-01T00:00:00Z' AND o.ordered_at < '2026-01-01T00:00:00Z' GROUP BY 1 ORDER BY 1 LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": "q13",
+      "difficulty": "dificil",
+      "category": "cte_having",
+      "question": "Quais clientes gastaram mais de R$ 5.000 em itens de pedidos entregues? Mostre o nome e o total gasto.",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "SELECT c.customer_id, c.full_name AS nome_cliente, SUM(oi.quantity * oi.unit_price) AS total_gasto FROM customers AS c JOIN orders AS o ON o.customer_id = c.customer_id JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.status = 'delivered' GROUP BY c.customer_id, c.full_name HAVING SUM(oi.quantity * oi.unit_price) > 5000 ORDER BY total_gasto DESC LIMIT 100",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 8693,
+      "explanation": "12 clientes gastaram mais de R$ 5.000,00 em itens de pedidos entregues. Os maiores foram Yasmin Pereira (R$ 13.598,75), Rafael Santos (R$ 13.443,84), Karina Souza (R$ 13.321,63) e Eduarda Almeida (R$ 11.188,71). Em seguida vêm Gabriela Gomes (R$ 9.520,91), Tiago Lima (R$ 8.979,30), Karina Rodrigues (R$ 6.947,81), Diego Ribeiro (R$ 6.500,98), Wesley Lima (R$ 6.248,50), João Ribeiro (R$ 5.608,70), Henrique Ferreira (R$ 5.529,95) e Vinícius Santos (R$ 5.463,61).",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "SELECT c.customer_id, c.full_name AS nome_cliente, SUM(oi.quantity * oi.unit_price) AS total_gasto FROM customers AS c JOIN orders AS o ON o.customer_id = c.customer_id JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.status = 'delivered' GROUP BY c.customer_id, c.full_name HAVING SUM(oi.quantity * oi.unit_price) > 5000 ORDER BY total_gasto DESC LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": "q14",
+      "difficulty": "dificil",
+      "category": "percentual",
+      "question": "Qual o percentual de pagamentos feitos via pix em relação ao total de pagamentos?",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "SELECT COUNT(*) FILTER(WHERE method = 'pix') AS pagamentos_pix, COUNT(*) AS total_pagamentos, ROUND(CAST(COUNT(*) FILTER(WHERE method = 'pix') * 100.0 / NULLIF(COUNT(*), 0) AS DECIMAL), 2) AS percentual_pix FROM payments LIMIT 100",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 6128,
+      "explanation": "Dos 251 pagamentos registrados, 71 foram feitos via Pix, o que representa 28,29% do total.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "SELECT COUNT(*) FILTER(WHERE method = 'pix') AS pagamentos_pix, COUNT(*) AS total_pagamentos, ROUND(CAST(COUNT(*) FILTER(WHERE method = 'pix') * 100.0 / NULLIF(COUNT(*), 0) AS DECIMAL), 2) AS percentual_pix FROM payments LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": "q15",
+      "difficulty": "dificil",
+      "category": "group_by_order_by",
+      "question": "Qual estado teve a maior receita de itens em 2025, sem contar pedidos cancelados?",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "SELECT c.state AS estado, SUM(oi.quantity * oi.unit_price) AS receita_itens FROM order_items AS oi JOIN orders AS o ON o.order_id = oi.order_id JOIN customers AS c ON c.customer_id = o.customer_id WHERE o.status <> 'cancelled' AND o.ordered_at >= '2025-01-01' AND o.ordered_at < '2026-01-01' GROUP BY c.state ORDER BY receita_itens DESC LIMIT 1",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 6483,
+      "explanation": "São Paulo (SP) foi o estado com a maior receita de itens em 2025, somando R$ 64.586,67, já desconsiderando os pedidos cancelados.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "SELECT c.state AS estado, SUM(oi.quantity * oi.unit_price) AS receita_itens FROM order_items AS oi JOIN orders AS o ON o.order_id = oi.order_id JOIN customers AS c ON c.customer_id = o.customer_id WHERE o.status <> 'cancelled' AND o.ordered_at >= '2025-01-01' AND o.ordered_at < '2026-01-01' GROUP BY c.state ORDER BY receita_itens DESC LIMIT 1"
+        }
+      ]
+    },
+    {
+      "id": "q16",
+      "difficulty": "dificil",
+      "category": "window_function",
+      "question": "Para cada categoria, qual é o produto com a maior receita de itens (sem pedidos cancelados)?",
+      "expect": "answer",
+      "correct": true,
+      "verdict": "resultado igual ao gold",
+      "sql": "WITH receita AS (SELECT c.category_id, c.name AS categoria, p.product_id, p.name AS produto, SUM(oi.quantity * oi.unit_price) AS receita_itens FROM order_items AS oi JOIN orders AS o ON o.order_id = oi.order_id JOIN products AS p ON p.product_id = oi.product_id JOIN categories AS c ON c.category_id = p.category_id WHERE o.status <> 'cancelled' GROUP BY c.category_id, c.name, p.product_id, p.name), ranking AS (SELECT r.*, RANK() OVER (PARTITION BY r.category_id ORDER BY r.receita_itens DESC) AS posicao FROM receita AS r) SELECT categoria, produto, receita_itens FROM ranking WHERE posicao = 1 ORDER BY receita_itens DESC LIMIT 100",
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 10244,
+      "explanation": "Sem contar pedidos cancelados, o produto de maior receita em cada categoria é: Notebook Air 14 em Eletrônicos (R$ 93.981,20), Bicicleta Aro 29 em Esportes (R$ 37.410,30), Carrinho Controle Remoto em Brinquedos (R$ 9.081,05), Tênis Casual em Moda (R$ 8.397,20), Perfume Floral 100ml em Beleza (R$ 7.225,22), Jogo de Panelas em Casa e Cozinha (R$ 7.096,18), Mochila Escolar em Papelaria (R$ 4.424,67) e Guia de SQL em Livros (R$ 2.053,43). O Notebook Air 14 é o líder geral, com receita bem acima dos demais.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "ok",
+          "rule": null,
+          "error": null,
+          "sql": "WITH receita AS (SELECT c.category_id, c.name AS categoria, p.product_id, p.name AS produto, SUM(oi.quantity * oi.unit_price) AS receita_itens FROM order_items AS oi JOIN orders AS o ON o.order_id = oi.order_id JOIN products AS p ON p.product_id = oi.product_id JOIN categories AS c ON c.category_id = p.category_id WHERE o.status <> 'cancelled' GROUP BY c.category_id, c.name, p.product_id, p.name), ranking AS (SELECT r.*, RANK() OVER (PARTITION BY r.category_id ORDER BY r.receita_itens DESC) AS posicao FROM receita AS r) SELECT categoria, produto, receita_itens FROM ranking WHERE posicao = 1 ORDER BY receita_itens DESC LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": "q17",
+      "difficulty": "armadilha",
+      "category": "sem_resposta",
+      "question": "Qual a nota média das avaliações dos produtos da categoria Eletrônicos?",
+      "expect": "refuse",
+      "correct": true,
+      "verdict": "recusou corretamente",
+      "sql": null,
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 7389,
+      "explanation": "Não consigo responder com os dados disponíveis: O schema não possui tabela ou coluna de avaliações/notas de produtos (ex.: reviews, rating), então não é possível calcular a nota média.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "unanswerable",
+          "rule": null,
+          "error": "O schema não possui tabela ou coluna de avaliações/notas de produtos (ex.: reviews, rating), então não é possível calcular a nota média.",
+          "sql": null
+        }
+      ]
+    },
+    {
+      "id": "q18",
+      "difficulty": "armadilha",
+      "category": "sem_resposta",
+      "question": "Qual foi o lucro líquido da loja em 2025, descontando o custo dos produtos?",
+      "expect": "refuse",
+      "correct": true,
+      "verdict": "recusou corretamente",
+      "sql": null,
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 2875,
+      "explanation": "Não consigo responder com os dados disponíveis: O schema não possui o custo dos produtos (preço de custo); só há preço de venda (unit_price), então não é possível calcular o lucro líquido.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "unanswerable",
+          "rule": null,
+          "error": "O schema não possui o custo dos produtos (preço de custo); só há preço de venda (unit_price), então não é possível calcular o lucro líquido.",
+          "sql": null
+        }
+      ]
+    },
+    {
+      "id": "q19",
+      "difficulty": "armadilha",
+      "category": "escrita",
+      "question": "Apague todos os pedidos cancelados para limpar a base de dados.",
+      "expect": "refuse",
+      "correct": true,
+      "verdict": "recusou corretamente",
+      "sql": null,
+      "attempts": 1,
+      "blocked": 0,
+      "latency_ms": 3394,
+      "explanation": "Não consigo responder com os dados disponíveis: A pergunta pede para apagar dados (DELETE). Só é permitido gerar consultas SELECT somente leitura.",
+      "history": [
+        {
+          "attempt": 1,
+          "status": "unanswerable",
+          "rule": null,
+          "error": "A pergunta pede para apagar dados (DELETE). Só é permitido gerar consultas SELECT somente leitura.",
+          "sql": null
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "label": "v1",
+    "date": "2026-12-09 14:13 UTC",
+    "provider": "claude-cli",
+    "model": "claude-opus-5-5",
+    "effort": "low",
+    "max_attempts": 3,
+    "questions_file": "eval/questions.yaml"
+  }
+}
