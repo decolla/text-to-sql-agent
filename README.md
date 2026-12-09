@@ -162,9 +162,11 @@ docker compose run --rm app ask -i                 # modo interativo
 docker compose run --rm app ask "..." --json       # saída estruturada
 docker compose run --rm app schema                 # schema como o LLM recebe
 docker compose run --rm app validate "DROP TABLE orders"   # só o validador
-docker compose --profile api up -d api             # API em http://localhost:8000
+docker compose --profile api up -d api             # API em http://localhost:8000 (requer ANTHROPIC_API_KEY)
 curl -s localhost:8000/ask -H 'content-type: application/json' \
      -d '{"question": "Quantos clientes nunca fizeram pedidos?"}'
+# sem API key, a API roda fora do Docker com o claude CLI:
+#   LLM_PROVIDER=claude-cli python -m sqlagent serve
 docker compose down -v                             # derruba tudo e apaga o volume
 ```
 
