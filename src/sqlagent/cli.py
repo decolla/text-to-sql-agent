@@ -54,9 +54,13 @@ def _print(resp: AgentResponse, show_sql: bool, as_json: bool) -> None:
     if show_sql:
         for a in resp.history:
             if a.status != "ok":
-                label = {"blocked": "BLOQUEADO", "execution_error": "ERRO NO BANCO"}.get(
-                    a.status, a.status.upper()
-                )
+                label = {
+                    "blocked": "BLOQUEADO",
+                    "execution_error": "ERRO NO BANCO",
+                    "unanswerable": "RECUSADO PELO LLM",
+                    "parse_error": "RESPOSTA SEM SQL",
+                    "llm_error": "ERRO NO LLM",
+                }.get(a.status, a.status.upper())
                 typer.secho(f"[tentativa {a.number}] {label}: {a.error}", fg="yellow")
                 if a.sql:
                     typer.secho(f"  {a.sql}", fg="yellow", dim=True)
