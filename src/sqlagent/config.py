@@ -23,7 +23,7 @@ class Settings:
 
     database_url: str
     llm_provider: str = "anthropic"
-    llm_model: str = "claude-sonnet-5-5"
+    llm_model: str = "claude-opus-5-5"
     llm_effort: str = "low"
     llm_timeout: int = 120
     anthropic_api_key: str | None = field(default=None, repr=False)  # nunca aparece em logs
@@ -47,7 +47,7 @@ class Settings:
         return cls(
             database_url=database_url,
             llm_provider=os.getenv("LLM_PROVIDER", "anthropic").strip() or "anthropic",
-            llm_model=os.getenv("LLM_MODEL", "claude-sonnet-5-5").strip() or "claude-sonnet-5-5",
+            llm_model=os.getenv("LLM_MODEL", "claude-opus-5-5").strip() or "claude-opus-5-5",
             llm_effort=os.getenv("LLM_EFFORT", "low").strip(),
             llm_timeout=_int("LLM_TIMEOUT", 120),
             anthropic_api_key=os.getenv("ANTHROPIC_API_KEY") or None,
