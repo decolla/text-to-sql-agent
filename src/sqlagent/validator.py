@@ -326,21 +326,46 @@ def _ident(node: exp.Expression | None) -> str:
 
 
 def _cte_in_scope(table: exp.Table, name: str) -> bool:
-    """True se `name` é uma CTE definida num WITH que envolve esta referência.
+    """True se `name` resolve para uma CTE visível neste ponto (regras do PostgreSQL).
 
-    No PostgreSQL uma CTE só é visível na consulta que a declara (e nas
-    subconsultas dela). Uma CTE declarada dentro de uma subquery não "cobre"
-    uma tabela homônima fora dela.
+    - Uma CTE só é visível na consulta que a declara e nas subconsultas dela;
+      uma CTE de uma subquery não "cobre" uma tabela homônima fora dela.
+    - Dentro da lista do WITH (sem RECURSIVE), cada CTE enxerga apenas as
+      CTEs declaradas ANTES dela, e não a si mesma.
+    - Nomes seguem a mesma normalização de identificadores das tabelas
+      (sem aspas -> minúsculo; com aspas -> exato).
     """
-    node: exp.Expression | None = table.parent
+    child: exp.Expression = table
+    node = table.parent
     while node is not None:
+        if isinstance(node, exp.With):
+            # A referência está no corpo de uma das CTEs desta lista.
+            ctes = list(node.expressions)
+            index = next((i for i, c in enumerate(ctes) if c is child), len(ctes))
+            visible = ctes if node.args.get("recursive") else ctes[:index]
+            if any(_cte_name(c) == name for c in visible):
+                return True
+            owner = node.parent  # a consulta dona do WITH: já tratada acima
+            if owner is None:
+                return False
+            child, node = owner, owner.parent
+            continue
         with_ = node.args.get("with")
-        if isinstance(with_, exp.With):
-            for cte in with_.expressions:
-                if cte.alias_or_name and cte.alias_or_name.lower() == name:
-                    return True
-        node = node.parent
+        if (
+            isinstance(with_, exp.With)
+            and with_ is not child
+            and any(_cte_name(c) == name for c in with_.expressions)
+        ):
+            return True
+        child, node = node, node.parent
     return False
+
+
+def _cte_name(cte: exp.Expression) -> str:
+    alias = cte.args.get("alias")
+    if isinstance(alias, exp.TableAlias):
+        return _ident(alias.args.get("this"))
+    return cte.alias_or_name.lower()
 
 
 def _function_names(func: exp.Func) -> set[str]:
