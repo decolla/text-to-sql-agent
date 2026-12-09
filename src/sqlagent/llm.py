@@ -170,8 +170,9 @@ class ScriptedLLM:
         return self._queue.pop(0)
 
 
-def build_llm(provider: str, model: str, api_key: str | None, effort: str | None,
-              timeout: float) -> LLMClient:
+def build_llm(
+    provider: str, model: str, api_key: str | None, effort: str | None, timeout: float
+) -> LLMClient:
     """Fábrica a partir da configuração (LLM_PROVIDER)."""
     provider = provider.lower().strip()
     if provider == "anthropic":

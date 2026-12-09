@@ -120,11 +120,13 @@ def test_introspection_reads_comments(executor: ReadOnlyExecutor) -> None:
 
 def test_agent_end_to_end_with_scripted_llm(executor: ReadOnlyExecutor) -> None:
     """LLM ruim -> bloqueio; coluna inexistente -> erro do banco; terceira tentativa ok."""
-    llm = ScriptedLLM([
-        json.dumps({"sql": "DELETE FROM orders"}),
-        json.dumps({"sql": "SELECT SUM(total) FROM orders"}),
-        "```sql\nSELECT COUNT(*) AS pedidos FROM orders WHERE status = 'cancelled'\n```",
-    ])
+    llm = ScriptedLLM(
+        [
+            json.dumps({"sql": "DELETE FROM orders"}),
+            json.dumps({"sql": "SELECT SUM(total) FROM orders"}),
+            "```sql\nSELECT COUNT(*) AS pedidos FROM orders WHERE status = 'cancelled'\n```",
+        ]
+    )
     agent = TextToSQLAgent(
         llm=llm,
         validator=SQLValidator(TABLES, default_schema="shop", max_rows=100),

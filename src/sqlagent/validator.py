@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 
 import sqlglot
 from sqlglot import exp
@@ -24,7 +24,7 @@ DIALECT = "postgres"
 MAX_SQL_LENGTH = 10_000
 
 
-class Rule(str, Enum):
+class Rule(StrEnum):
     """Regra violada (estável, para logs, métricas e testes)."""
 
     EMPTY = "empty"

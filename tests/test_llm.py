@@ -22,6 +22,7 @@ def fake_run(stdout: str, returncode: int = 0):
     def run(cmd, **kwargs):
         run.cmd, run.kwargs = cmd, kwargs
         return subprocess.CompletedProcess(cmd, returncode, stdout=stdout, stderr="")
+
     return run
 
 
@@ -37,8 +38,11 @@ def test_cli_client_parses_result(cli, monkeypatch) -> None:
 
 @pytest.mark.parametrize(
     "stdout,code",
-    [("not json", 1), (json.dumps({"is_error": True, "result": "auth"}), 1),
-     (json.dumps({"is_error": False, "result": ""}), 0)],
+    [
+        ("not json", 1),
+        (json.dumps({"is_error": True, "result": "auth"}), 1),
+        (json.dumps({"is_error": False, "result": ""}), 0),
+    ],
 )
 def test_cli_client_errors(cli, monkeypatch, stdout, code) -> None:
     monkeypatch.setattr(llm_mod.subprocess, "run", fake_run(stdout, code))
@@ -49,6 +53,7 @@ def test_cli_client_errors(cli, monkeypatch, stdout, code) -> None:
 def test_cli_client_timeout(cli, monkeypatch) -> None:
     def run(cmd, **kwargs):
         raise subprocess.TimeoutExpired(cmd, 5)
+
     monkeypatch.setattr(llm_mod.subprocess, "run", run)
     with pytest.raises(LLMError, match="excedeu"):
         cli.complete("s", "p")
@@ -68,8 +73,10 @@ def test_anthropic_client_sends_expected_request(monkeypatch) -> None:
         captured.update(kwargs)
         return SimpleNamespace(
             stop_reason="end_turn",
-            content=[SimpleNamespace(type="thinking", thinking=""),
-                     SimpleNamespace(type="text", text='{"sql": "SELECT 1"}')],
+            content=[
+                SimpleNamespace(type="thinking", thinking=""),
+                SimpleNamespace(type="text", text='{"sql": "SELECT 1"}'),
+            ],
         )
 
     monkeypatch.setattr(client._client.messages, "create", create)
@@ -82,8 +89,11 @@ def test_anthropic_client_sends_expected_request(monkeypatch) -> None:
 
 def test_anthropic_client_refusal(monkeypatch) -> None:
     client = AnthropicClient(model="m", api_key="sk-test")
-    monkeypatch.setattr(client._client.messages, "create",
-                        lambda **kw: SimpleNamespace(stop_reason="refusal", content=[]))
+    monkeypatch.setattr(
+        client._client.messages,
+        "create",
+        lambda **kw: SimpleNamespace(stop_reason="refusal", content=[]),
+    )
     with pytest.raises(LLMError, match="recusou"):
         client.complete("s", "p")
 
@@ -96,6 +106,7 @@ def test_anthropic_client_connection_error(monkeypatch) -> None:
 
     def create(**kw):
         raise anthropic.APIConnectionError(request=httpx.Request("POST", "https://x"))
+
     monkeypatch.setattr(client._client.messages, "create", create)
     with pytest.raises(LLMError, match="conexão"):
         client.complete("s", "p")

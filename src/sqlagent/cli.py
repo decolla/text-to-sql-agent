@@ -55,7 +55,8 @@ def _print(resp: AgentResponse, show_sql: bool, as_json: bool) -> None:
         for a in resp.history:
             if a.status != "ok":
                 label = {"blocked": "BLOQUEADO", "execution_error": "ERRO NO BANCO"}.get(
-                    a.status, a.status.upper())
+                    a.status, a.status.upper()
+                )
                 typer.secho(f"[tentativa {a.number}] {label}: {a.error}", fg="yellow")
                 if a.sql:
                     typer.secho(f"  {a.sql}", fg="yellow", dim=True)
@@ -116,15 +117,17 @@ def validate(sql: Annotated[str, typer.Argument(help="SQL a validar (não execut
     if result.ok:
         typer.secho(f"OK: {result.sql}", fg="green")
     else:
-        typer.secho(f"BLOQUEADO [{result.rule.value if result.rule else '?'}]: {result.reason}",
-                    fg="red")
+        typer.secho(
+            f"BLOQUEADO [{result.rule.value if result.rule else '?'}]: {result.reason}", fg="red"
+        )
         raise typer.Exit(1)
 
 
 @app.command(name="eval")
 def evaluate(
     questions: Annotated[Path, typer.Option(help="Arquivo YAML de perguntas.")] = Path(
-        "eval/questions.yaml"),
+        "eval/questions.yaml"
+    ),
     out_dir: Annotated[Path, typer.Option(help="Diretório de saída.")] = Path("eval/results"),
     label: Annotated[str, typer.Option(help="Rótulo da execução (ex.: v1).")] = "latest",
     mock: Annotated[bool, typer.Option(help="Usa LLM simulado (sem custo).")] = False,
@@ -138,7 +141,8 @@ def evaluate(
 @app.command()
 def serve(
     host: Annotated[str, typer.Option(help="Interface (use 0.0.0.0 só em container).")] = (
-        "127.0.0.1"),
+        "127.0.0.1"
+    ),
     port: int = 8000,
 ) -> None:
     """Sobe a API HTTP mínima (POST /ask)."""

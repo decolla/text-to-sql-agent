@@ -94,8 +94,7 @@ def test_retry_sends_validator_feedback_to_llm() -> None:
 
 def test_retry_after_database_error() -> None:
     executor = FakeExecutor(
-        [QueryExecutionError('column "valor" does not exist'),
-         QueryResult(["n"], [(1,)])]
+        [QueryExecutionError('column "valor" does not exist'), QueryResult(["n"], [(1,)])]
     )
     agent, llm = make_agent(
         [j("SELECT valor FROM orders"), j("SELECT COUNT(*) AS n FROM orders")], executor
@@ -144,23 +143,26 @@ def test_llm_errors_are_retried_and_reported() -> None:
 
 def test_explanation_uses_llm_and_falls_back_to_template() -> None:
     explainer = ScriptedLLM(["Existem 42 pedidos."])
-    agent, _ = make_agent([j("SELECT COUNT(*) AS total FROM orders")], explain=True,
-                          explainer=explainer)
+    agent, _ = make_agent(
+        [j("SELECT COUNT(*) AS total FROM orders")], explain=True, explainer=explainer
+    )
     assert agent.ask("Quantos pedidos?").explanation == "Existem 42 pedidos."
     assert "Linhas retornadas: 1" in explainer.calls[0][1]
 
     def boom(system: str, prompt: str) -> str:
         raise LLMError("timeout")
 
-    agent, _ = make_agent([j("SELECT COUNT(*) AS total FROM orders")], explain=True,
-                          explainer=ScriptedLLM(boom))
+    agent, _ = make_agent(
+        [j("SELECT COUNT(*) AS total FROM orders")], explain=True, explainer=ScriptedLLM(boom)
+    )
     assert "42" in agent.ask("Quantos pedidos?").explanation
 
 
 def test_truncation_is_flagged() -> None:
     rows = [(i,) for i in range(50)]
-    agent, _ = make_agent([j("SELECT order_id FROM orders")],
-                          FakeExecutor([QueryResult(["order_id"], rows)]))
+    agent, _ = make_agent(
+        [j("SELECT order_id FROM orders")], FakeExecutor([QueryResult(["order_id"], rows)])
+    )
     resp = agent.ask("liste os pedidos")
     assert resp.truncated and "truncado" in resp.explanation
 
@@ -181,8 +183,10 @@ def test_empty_question() -> None:
         ('```json\n{"answerable": true, "sql": "SELECT 1"}\n```', "SELECT 1"),
         ("```sql\nSELECT * FROM orders\n```", "SELECT * FROM orders"),
         ("Claro! Aqui está:\n```sql\nSELECT 2\n```\nEspero ter ajudado.", "SELECT 2"),
-        ('Resposta: {"sql": "WITH a AS (SELECT 1) SELECT * FROM a"} fim',
-         "WITH a AS (SELECT 1) SELECT * FROM a"),
+        (
+            'Resposta: {"sql": "WITH a AS (SELECT 1) SELECT * FROM a"} fim',
+            "WITH a AS (SELECT 1) SELECT * FROM a",
+        ),
         ("A consulta é: SELECT COUNT(*) FROM orders", "SELECT COUNT(*) FROM orders"),
         ('{"sql": "SELECT \'{x}\' AS chave"}', "SELECT '{x}' AS chave"),
     ],
@@ -209,9 +213,19 @@ def test_template_explanation_formats_values() -> None:
 def test_prompt_variants() -> None:
     agent, _ = make_agent([])
     assert "answerable" in agent.system_prompt
-    minimal = TextToSQLAgent(ScriptedLLM([]), SQLValidator(ALLOWED, "shop", 10), FakeExecutor(),
-                             SCHEMA, prompt_variant="minimal")
+    minimal = TextToSQLAgent(
+        ScriptedLLM([]),
+        SQLValidator(ALLOWED, "shop", 10),
+        FakeExecutor(),
+        SCHEMA,
+        prompt_variant="minimal",
+    )
     assert "answerable" not in minimal.system_prompt and "TABLE orders" in minimal.system_prompt
     with pytest.raises(ValueError):
-        TextToSQLAgent(ScriptedLLM([]), SQLValidator(ALLOWED, "shop", 10), FakeExecutor(),
-                       SCHEMA, prompt_variant="x")
+        TextToSQLAgent(
+            ScriptedLLM([]),
+            SQLValidator(ALLOWED, "shop", 10),
+            FakeExecutor(),
+            SCHEMA,
+            prompt_variant="x",
+        )

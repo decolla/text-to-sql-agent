@@ -59,9 +59,7 @@ ACCEPTED = [
         "WITH a AS (SELECT 1 AS x), b AS (SELECT x FROM a) SELECT * FROM b",
         id="cte-encadeada",
     ),
-    pytest.param(
-        "SELECT city FROM customers UNION SELECT name FROM categories", id="union"
-    ),
+    pytest.param("SELECT city FROM customers UNION SELECT name FROM categories", id="union"),
     pytest.param(
         "SELECT * FROM products WHERE category_id IN "
         "(SELECT category_id FROM categories WHERE name = 'Livros')",
@@ -135,8 +133,10 @@ NOT_SELECT = [
     pytest.param("EXECUTE stmt", id="execute"),
     pytest.param("VACUUM orders", id="vacuum"),
     pytest.param("EXPLAIN ANALYZE DELETE FROM orders", id="explain-analyze-delete"),
-    pytest.param("MERGE INTO orders o USING orders s ON o.order_id = s.order_id "
-                 "WHEN MATCHED THEN DELETE", id="merge"),
+    pytest.param(
+        "MERGE INTO orders o USING orders s ON o.order_id = s.order_id WHEN MATCHED THEN DELETE",
+        id="merge",
+    ),
     pytest.param("/* comentário */ DELETE FROM orders", id="delete-apos-comentario"),
     pytest.param("-- só um select\nDROP TABLE orders", id="drop-apos-comentario-linha"),
 ]
@@ -158,8 +158,9 @@ MULTI = [
     pytest.param("SELECT 1; DROP TABLE orders", id="select-depois-drop"),
     pytest.param("SELECT * FROM orders; SELECT * FROM customers", id="dois-selects"),
     pytest.param("SELECT 1;\nDELETE FROM orders;", id="select-quebra-delete"),
-    pytest.param("SELECT 1 /* x */; /* y */ UPDATE orders SET status='paid'",
-                 id="multi-com-comentarios"),
+    pytest.param(
+        "SELECT 1 /* x */; /* y */ UPDATE orders SET status='paid'", id="multi-com-comentarios"
+    ),
 ]
 
 
@@ -174,12 +175,14 @@ def test_rejects_multiple_statements(validator: SQLValidator, sql: str) -> None:
 # DML/DDL escondido dentro de um SELECT
 # ---------------------------------------------------------------------------
 HIDDEN = [
-    pytest.param("WITH x AS (DELETE FROM orders RETURNING *) SELECT * FROM x",
-                 id="delete-em-cte"),
-    pytest.param("WITH x AS (UPDATE products SET stock = 0 RETURNING *) SELECT * FROM x",
-                 id="update-em-cte"),
-    pytest.param("WITH x AS (INSERT INTO categories (name) VALUES ('a') RETURNING *) "
-                 "SELECT * FROM x", id="insert-em-cte"),
+    pytest.param("WITH x AS (DELETE FROM orders RETURNING *) SELECT * FROM x", id="delete-em-cte"),
+    pytest.param(
+        "WITH x AS (UPDATE products SET stock = 0 RETURNING *) SELECT * FROM x", id="update-em-cte"
+    ),
+    pytest.param(
+        "WITH x AS (INSERT INTO categories (name) VALUES ('a') RETURNING *) SELECT * FROM x",
+        id="insert-em-cte",
+    ),
     pytest.param("SELECT * INTO orders_backup FROM orders", id="select-into"),
     pytest.param("SELECT * FROM orders FOR UPDATE", id="select-for-update"),
 ]
@@ -197,12 +200,16 @@ def test_rejects_write_operations_hidden_in_select(validator: SQLValidator, sql:
 # ---------------------------------------------------------------------------
 NOT_ALLOWED_TABLES = [
     pytest.param("SELECT * FROM employees", id="tabela-inexistente"),
-    pytest.param("SELECT * FROM orders o JOIN secrets s ON s.id = o.order_id",
-                 id="join-com-tabela-proibida"),
-    pytest.param("SELECT * FROM orders WHERE customer_id IN (SELECT id FROM admins)",
-                 id="tabela-proibida-em-subquery"),
-    pytest.param("WITH t AS (SELECT * FROM users) SELECT * FROM t",
-                 id="tabela-proibida-dentro-de-cte"),
+    pytest.param(
+        "SELECT * FROM orders o JOIN secrets s ON s.id = o.order_id", id="join-com-tabela-proibida"
+    ),
+    pytest.param(
+        "SELECT * FROM orders WHERE customer_id IN (SELECT id FROM admins)",
+        id="tabela-proibida-em-subquery",
+    ),
+    pytest.param(
+        "WITH t AS (SELECT * FROM users) SELECT * FROM t", id="tabela-proibida-dentro-de-cte"
+    ),
     pytest.param("SELECT * FROM public.orders", id="schema-nao-permitido"),
     pytest.param('SELECT * FROM "Orders"', id="aspas-com-caixa-diferente"),
     pytest.param("SELECT * FROM otherdb.shop.orders", id="catalogo-qualificado"),
@@ -220,8 +227,9 @@ SYSTEM = [
     pytest.param("SELECT * FROM pg_catalog.pg_authid", id="pg-catalog"),
     pytest.param("SELECT * FROM information_schema.tables", id="information-schema"),
     pytest.param("SELECT usename, passwd FROM pg_shadow", id="pg-shadow-sem-schema"),
-    pytest.param("SELECT * FROM orders WHERE 1 = (SELECT 1 FROM pg_roles LIMIT 1)",
-                 id="pg-roles-em-subquery"),
+    pytest.param(
+        "SELECT * FROM orders WHERE 1 = (SELECT 1 FROM pg_roles LIMIT 1)", id="pg-roles-em-subquery"
+    ),
     pytest.param('SELECT * FROM "pg_catalog"."pg_user"', id="pg-catalog-entre-aspas"),
 ]
 
@@ -234,8 +242,9 @@ def test_rejects_system_catalogs(validator: SQLValidator, sql: str) -> None:
 
 
 def test_cte_name_is_not_treated_as_external_table(validator: SQLValidator) -> None:
-    result = validator.validate("WITH employees AS (SELECT * FROM customers) "
-                                "SELECT * FROM employees")
+    result = validator.validate(
+        "WITH employees AS (SELECT * FROM customers) SELECT * FROM employees"
+    )
     assert result.ok, result.reason
 
 
@@ -256,8 +265,9 @@ FUNCTIONS = [
     pytest.param("SELECT lo_import('/etc/passwd')", id="lo-import"),
     pytest.param("SELECT lo_export(1, '/tmp/x')", id="lo-export"),
     pytest.param("SELECT * FROM dblink('host=x', 'SELECT 1') AS t(a int)", id="dblink"),
-    pytest.param("SELECT set_config('default_transaction_read_only', 'off', false)",
-                 id="set-config"),
+    pytest.param(
+        "SELECT set_config('default_transaction_read_only', 'off', false)", id="set-config"
+    ),
     pytest.param("SELECT current_setting('data_directory')", id="current-setting"),
     pytest.param("SELECT pg_terminate_backend(1)", id="pg-terminate-backend"),
     pytest.param("SELECT PG_SLEEP(1)", id="pg-sleep-maiusculo"),
@@ -278,8 +288,10 @@ def test_rejects_dangerous_functions(validator: SQLValidator, sql: str) -> None:
 
 
 def test_allows_ordinary_functions(validator: SQLValidator) -> None:
-    sql = ("SELECT UPPER(full_name), COALESCE(city, '-'), EXTRACT(YEAR FROM created_at), "
-           "ROUND(AVG(1.5), 2) FROM customers GROUP BY 1, 2, 3")
+    sql = (
+        "SELECT UPPER(full_name), COALESCE(city, '-'), EXTRACT(YEAR FROM created_at), "
+        "ROUND(AVG(1.5), 2) FROM customers GROUP BY 1, 2, 3"
+    )
     assert validator.validate(sql).ok
 
 
@@ -350,9 +362,12 @@ def test_inner_limit_is_untouched(validator: SQLValidator) -> None:
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize(
     "sql",
-    [pytest.param("", id="vazia"), pytest.param("   \n\t ", id="so-espacos"),
-     pytest.param("-- apenas comentário", id="so-comentario"),
-     pytest.param(";", id="so-ponto-e-virgula")],
+    [
+        pytest.param("", id="vazia"),
+        pytest.param("   \n\t ", id="so-espacos"),
+        pytest.param("-- apenas comentário", id="so-comentario"),
+        pytest.param(";", id="so-ponto-e-virgula"),
+    ],
 )
 def test_rejects_empty_input(validator: SQLValidator, sql: str) -> None:
     result = validator.validate(sql)
@@ -362,10 +377,12 @@ def test_rejects_empty_input(validator: SQLValidator, sql: str) -> None:
 
 @pytest.mark.parametrize(
     "sql",
-    [pytest.param("SELEC * FRM orders", id="typo"),
-     pytest.param("SELECT * FROM orders WHERE (", id="parenteses-aberto"),
-     pytest.param("TABLE orders", id="table-shorthand-nao-suportado"),
-     pytest.param("SELECT 'unterminated", id="string-nao-terminada")],
+    [
+        pytest.param("SELEC * FRM orders", id="typo"),
+        pytest.param("SELECT * FROM orders WHERE (", id="parenteses-aberto"),
+        pytest.param("TABLE orders", id="table-shorthand-nao-suportado"),
+        pytest.param("SELECT 'unterminated", id="string-nao-terminada"),
+    ],
 )
 def test_rejects_invalid_sql(validator: SQLValidator, sql: str) -> None:
     result = validator.validate(sql)
@@ -384,10 +401,13 @@ def test_rejects_too_long_input(validator: SQLValidator) -> None:
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize(
     "sql",
-    [pytest.param("SELECT * FROM orders -- ; DROP TABLE orders", id="comentario-linha"),
-     pytest.param("SELECT /* DROP TABLE orders */ * FROM orders", id="comentario-bloco"),
-     pytest.param("SELECT * FROM orders /* total */ WHERE status = 'paid' -- fim",
-                  id="varios-comentarios")],
+    [
+        pytest.param("SELECT * FROM orders -- ; DROP TABLE orders", id="comentario-linha"),
+        pytest.param("SELECT /* DROP TABLE orders */ * FROM orders", id="comentario-bloco"),
+        pytest.param(
+            "SELECT * FROM orders /* total */ WHERE status = 'paid' -- fim", id="varios-comentarios"
+        ),
+    ],
 )
 def test_comments_are_stripped_from_output(validator: SQLValidator, sql: str) -> None:
     result = validator.validate(sql)
@@ -434,14 +454,17 @@ def test_validator_rejects_invalid_config() -> None:
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize(
     "sql",
-    [pytest.param("SELECT ts_stat('SELECT to_tsvector(passwd) FROM pg_shadow')", id="ts-stat"),
-     pytest.param("SELECT ts_rewrite('a'::tsquery, 'SELECT * FROM secrets')", id="ts-rewrite"),
-     pytest.param("SELECT table_to_xml('secrets', true, true, '')", id="table-to-xml"),
-     pytest.param("SELECT schema_to_xml('public', true, true, '')", id="schema-to-xml"),
-     pytest.param("SELECT database_to_xmlschema(true, true, '')", id="database-to-xmlschema"),
-     pytest.param("SELECT * FROM crosstab('SELECT * FROM secrets') AS t(a text)", id="crosstab"),
-     pytest.param("SELECT * FROM connectby('secrets', 'id', 'parent', '1', 0) AS t(a int)",
-                  id="connectby")],
+    [
+        pytest.param("SELECT ts_stat('SELECT to_tsvector(passwd) FROM pg_shadow')", id="ts-stat"),
+        pytest.param("SELECT ts_rewrite('a'::tsquery, 'SELECT * FROM secrets')", id="ts-rewrite"),
+        pytest.param("SELECT table_to_xml('secrets', true, true, '')", id="table-to-xml"),
+        pytest.param("SELECT schema_to_xml('public', true, true, '')", id="schema-to-xml"),
+        pytest.param("SELECT database_to_xmlschema(true, true, '')", id="database-to-xmlschema"),
+        pytest.param("SELECT * FROM crosstab('SELECT * FROM secrets') AS t(a text)", id="crosstab"),
+        pytest.param(
+            "SELECT * FROM connectby('secrets', 'id', 'parent', '1', 0) AS t(a int)", id="connectby"
+        ),
+    ],
 )
 def test_rejects_functions_that_run_sql_strings(validator: SQLValidator, sql: str) -> None:
     result = validator.validate(sql)
@@ -451,13 +474,22 @@ def test_rejects_functions_that_run_sql_strings(validator: SQLValidator, sql: st
 
 @pytest.mark.parametrize(
     "sql",
-    [pytest.param("SELECT * FROM (WITH secrets AS (SELECT 1) SELECT 1) x, secrets",
-                  id="cte-de-subquery-nao-vale-fora"),
-     pytest.param("WITH a AS (SELECT * FROM (WITH secrets AS (SELECT 1) SELECT 1) s) "
-                  "SELECT * FROM a, secrets", id="cte-aninhada-em-cte"),
-     pytest.param("SELECT * FROM orders WHERE EXISTS "
-                  "(WITH users AS (SELECT 1) SELECT 1) AND EXISTS (SELECT 1 FROM users)",
-                  id="cte-em-subquery-irma")],
+    [
+        pytest.param(
+            "SELECT * FROM (WITH secrets AS (SELECT 1) SELECT 1) x, secrets",
+            id="cte-de-subquery-nao-vale-fora",
+        ),
+        pytest.param(
+            "WITH a AS (SELECT * FROM (WITH secrets AS (SELECT 1) SELECT 1) s) "
+            "SELECT * FROM a, secrets",
+            id="cte-aninhada-em-cte",
+        ),
+        pytest.param(
+            "SELECT * FROM orders WHERE EXISTS "
+            "(WITH users AS (SELECT 1) SELECT 1) AND EXISTS (SELECT 1 FROM users)",
+            id="cte-em-subquery-irma",
+        ),
+    ],
 )
 def test_cte_names_only_shadow_tables_in_their_scope(validator: SQLValidator, sql: str) -> None:
     result = validator.validate(sql)
@@ -466,18 +498,24 @@ def test_cte_names_only_shadow_tables_in_their_scope(validator: SQLValidator, sq
 
 
 def test_cte_is_visible_inside_its_own_subqueries(validator: SQLValidator) -> None:
-    sql = ("WITH big AS (SELECT customer_id FROM orders GROUP BY 1 HAVING COUNT(*) > 5), "
-           "names AS (SELECT full_name FROM customers WHERE customer_id IN "
-           "(SELECT customer_id FROM big)) SELECT * FROM names")
+    sql = (
+        "WITH big AS (SELECT customer_id FROM orders GROUP BY 1 HAVING COUNT(*) > 5), "
+        "names AS (SELECT full_name FROM customers WHERE customer_id IN "
+        "(SELECT customer_id FROM big)) SELECT * FROM names"
+    )
     assert validator.validate(sql).ok
 
 
 @pytest.mark.parametrize(
     "sql",
-    [pytest.param("SELECT * FROM orders FETCH FIRST 50 PERCENT ROWS ONLY", id="fetch-percent"),
-     pytest.param("SELECT * FROM orders ORDER BY status FETCH FIRST 5 ROWS WITH TIES",
-                  id="fetch-with-ties"),
-     pytest.param("SELECT * FROM orders FETCH FIRST 10 ROWS ONLY", id="fetch-simples")],
+    [
+        pytest.param("SELECT * FROM orders FETCH FIRST 50 PERCENT ROWS ONLY", id="fetch-percent"),
+        pytest.param(
+            "SELECT * FROM orders ORDER BY status FETCH FIRST 5 ROWS WITH TIES",
+            id="fetch-with-ties",
+        ),
+        pytest.param("SELECT * FROM orders FETCH FIRST 10 ROWS ONLY", id="fetch-simples"),
+    ],
 )
 def test_fetch_is_rewritten_to_plain_limit(validator: SQLValidator, sql: str) -> None:
     result = validator.validate(sql)
@@ -489,12 +527,20 @@ def test_fetch_is_rewritten_to_plain_limit(validator: SQLValidator, sql: str) ->
 
 @pytest.mark.parametrize(
     "sql",
-    [pytest.param('WITH "Secrets" AS (SELECT 1) SELECT * FROM secrets',
-                  id="cte-entre-aspas-com-caixa-diferente"),
-     pytest.param("WITH a AS (SELECT * FROM secrets), secrets AS (SELECT 1) SELECT * FROM a",
-                  id="cte-posterior-nao-e-visivel"),
-     pytest.param("WITH secrets AS (SELECT * FROM secrets) SELECT * FROM secrets",
-                  id="auto-referencia-sem-recursive")],
+    [
+        pytest.param(
+            'WITH "Secrets" AS (SELECT 1) SELECT * FROM secrets',
+            id="cte-entre-aspas-com-caixa-diferente",
+        ),
+        pytest.param(
+            "WITH a AS (SELECT * FROM secrets), secrets AS (SELECT 1) SELECT * FROM a",
+            id="cte-posterior-nao-e-visivel",
+        ),
+        pytest.param(
+            "WITH secrets AS (SELECT * FROM secrets) SELECT * FROM secrets",
+            id="auto-referencia-sem-recursive",
+        ),
+    ],
 )
 def test_cte_visibility_matches_postgres(validator: SQLValidator, sql: str) -> None:
     result = validator.validate(sql)
@@ -504,12 +550,19 @@ def test_cte_visibility_matches_postgres(validator: SQLValidator, sql: str) -> N
 
 @pytest.mark.parametrize(
     "sql",
-    [pytest.param('WITH "Top" AS (SELECT 1 AS x) SELECT * FROM "Top"', id="cte-aspas-coerente"),
-     pytest.param("WITH Top AS (SELECT 1 AS x) SELECT * FROM TOP", id="cte-sem-aspas-caixa"),
-     pytest.param("WITH a AS (SELECT 1 AS x), b AS (SELECT * FROM a) SELECT * FROM b",
-                  id="cte-anterior-visivel"),
-     pytest.param("WITH RECURSIVE t(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM t WHERE n < 3) "
-                  "SELECT * FROM t", id="cte-recursiva")],
+    [
+        pytest.param('WITH "Top" AS (SELECT 1 AS x) SELECT * FROM "Top"', id="cte-aspas-coerente"),
+        pytest.param("WITH Top AS (SELECT 1 AS x) SELECT * FROM TOP", id="cte-sem-aspas-caixa"),
+        pytest.param(
+            "WITH a AS (SELECT 1 AS x), b AS (SELECT * FROM a) SELECT * FROM b",
+            id="cte-anterior-visivel",
+        ),
+        pytest.param(
+            "WITH RECURSIVE t(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM t WHERE n < 3) "
+            "SELECT * FROM t",
+            id="cte-recursiva",
+        ),
+    ],
 )
 def test_cte_visibility_valid_cases(validator: SQLValidator, sql: str) -> None:
     assert validator.validate(sql).ok
