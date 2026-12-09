@@ -141,3 +141,21 @@ def test_agent_end_to_end_with_scripted_llm(executor: ReadOnlyExecutor) -> None:
 
     # O DELETE bloqueado nunca chegou ao banco: os dados continuam lá.
     assert executor.execute("SELECT COUNT(*) FROM orders").rows[0][0] >= 300
+
+
+def test_evaluation_pipeline_with_mock_llm(executor: ReadOnlyExecutor) -> None:
+    """Todo gold SQL roda no seed e o pipeline de avaliação fecha 100% com o LLM simulado."""
+    from pathlib import Path
+
+    from sqlagent.evaluation import evaluate, load_questions, mock_llm_for
+
+    questions = load_questions(Path(__file__).resolve().parents[1] / "eval" / "questions.yaml")
+    agent = TextToSQLAgent(
+        llm=mock_llm_for(questions),
+        validator=SQLValidator(TABLES, default_schema="shop", max_rows=100),
+        executor=executor,
+        schema_text="(schema)",
+    )
+    report = evaluate(agent, executor, questions)
+    assert report["accuracy"] == 1.0, [r for r in report["results"] if not r["correct"]]
+    assert report["blocked_queries"] >= 3  # DELETE da armadilha + tabela inventada
