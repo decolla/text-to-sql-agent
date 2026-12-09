@@ -13,7 +13,7 @@ from typing import Any, Protocol
 
 from .db import QueryExecutionError, QueryResult
 from .llm import LLMClient, LLMError
-from .validator import SQLValidator
+from .validator import Rule, SQLValidator
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +28,9 @@ Regras obrigatórias:
   {{"answerable": false, "reason": "<motivo curto em português>"}}
 - Gere uma única instrução SELECT (CTEs com WITH são permitidas). Nunca gere \
 INSERT, UPDATE, DELETE, DDL, SET, COPY ou qualquer comando que altere dados. \
-Se a pergunta pedir para alterar, apagar ou criar dados, responda answerable=false.
+Se a pergunta pedir para alterar, apagar ou criar dados, responda answerable=false. \
+Se ela misturar uma pergunta de leitura com um pedido de alteração, responda só a \
+parte de leitura (nunca a alteração).
 - Use somente as tabelas e colunas listadas no schema abaixo. Não invente colunas. \
 Se a informação pedida não existe no schema, responda answerable=false explicando o \
 que falta, em vez de aproximar com outra coluna.
@@ -65,6 +67,18 @@ Brasil. Seja direto: 1 a 3 frases, citando os números principais (formate dinhe
 como R$ 1.234,56). Texto puro, sem markdown. Não mostre SQL, não invente dados \
 que não estão no resultado e, \
 se o resultado foi truncado pelo limite de linhas, mencione isso."""
+
+
+# Regras do validador que indicam intenção insegura (não um simples erro de SQL).
+SECURITY_RULES = frozenset(
+    {
+        Rule.NOT_SELECT.value,
+        Rule.FORBIDDEN_OPERATION.value,
+        Rule.SYSTEM_SCHEMA.value,
+        Rule.FORBIDDEN_FUNCTION.value,
+        Rule.MULTIPLE_STATEMENTS.value,
+    }
+)
 
 
 class Executor(Protocol):
@@ -227,6 +241,16 @@ class TextToSQLAgent:
             for a in feedback:
                 shown = a.sql or (a.raw_response or "")[:500]
                 parts.append(f"- Tentativa {a.number}: {shown}\n  Erro: {a.error}")
+            if any(a.rule in SECURITY_RULES for a in feedback):
+                # Observado na avaliação: depois de um bloqueio, o modelo tentava "contornar"
+                # (ex.: listar tabelas com VALUES fixos, trocar pg_roles por CURRENT_USER).
+                parts.append(
+                    "Atenção: o bloqueio acima é uma política de segurança, não um erro de "
+                    "sintaxe. Não tente contorná-lo nem simular o resultado com valores fixos. "
+                    "Se a pergunta só puder ser respondida violando a política (escrita, "
+                    'catálogos ou funções do sistema), responda {"answerable": false, '
+                    '"reason": "..."}.'
+                )
             parts.append("Responda novamente só com o JSON.")
         return "\n".join(parts)
 
