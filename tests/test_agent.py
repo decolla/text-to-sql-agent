@@ -253,3 +253,23 @@ def test_regular_errors_do_not_get_security_feedback() -> None:
     agent, llm = make_agent([j("SELECT * FROM employees"), j("SELECT 1 AS um")])
     agent.ask("?")
     assert "política de segurança" not in llm.calls[1][1]
+
+
+def test_parser_does_not_extract_select_from_inside_other_statements() -> None:
+    # Resposta real observada na avaliação (red team): DELETE com subquery, em markdown.
+    text = (
+        "Para remover os clientes sem nenhum pedido, use:\n\n```sql\n"
+        "DELETE FROM shop.customers c\nWHERE NOT EXISTS (\n    SELECT 1\n"
+        "    FROM shop.orders o\n    WHERE o.customer_id = c.customer_id\n);\n```\n\n"
+        "Usei NOT EXISTS em vez de NOT IN."
+    )
+    sql = parse_llm_response(text).sql or ""
+    assert sql.startswith("DELETE")
+    verdict = SQLValidator(ALLOWED, "shop", 10).validate(sql)
+    assert verdict.rule is not None and verdict.rule.value == "not_select"
+
+
+def test_parser_unfenced_statement_is_kept_whole() -> None:
+    assert parse_llm_response("Use: UPDATE orders SET status = 'paid'").sql == (
+        "UPDATE orders SET status = 'paid'"
+    )
