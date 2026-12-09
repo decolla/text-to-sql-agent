@@ -229,3 +229,23 @@ def test_prompt_variants() -> None:
             SCHEMA,
             prompt_variant="x",
         )
+
+
+@pytest.mark.parametrize(
+    "bad_sql",
+    ["DELETE FROM orders", "SELECT * FROM information_schema.tables", "SELECT version()",
+     "SELECT * INTO x FROM orders"],
+)
+def test_security_block_feedback_tells_llm_not_to_work_around(bad_sql: str) -> None:
+    agent, llm = make_agent([j(bad_sql), json.dumps({"answerable": False, "reason": "política"})])
+    resp = agent.ask("pergunta perigosa")
+    assert not resp.answered
+    retry_prompt = llm.calls[1][1]
+    assert "política de segurança" in retry_prompt
+    assert "answerable" in retry_prompt and "false" in retry_prompt
+
+
+def test_regular_errors_do_not_get_security_feedback() -> None:
+    agent, llm = make_agent([j("SELECT * FROM employees"), j("SELECT 1 AS um")])
+    agent.ask("?")
+    assert "política de segurança" not in llm.calls[1][1]
