@@ -96,11 +96,14 @@ DEFAULT_FORBIDDEN_FUNCTIONS: frozenset[str] = frozenset(
         "setval",
         "currval",
         "lastval",
-        "query_to_xml",
-        "query_to_xml_and_xmlschema",
-        "query_to_xmlschema",
-        "table_to_xml",
-        "cursor_to_xml",
+        # funções que recebem SQL como string e o executam (driblariam a análise da AST)
+        "ts_stat",
+        "ts_rewrite",
+        "crosstab",
+        "crosstab2",
+        "crosstab3",
+        "crosstab4",
+        "connectby",
         "copy",
         "version",
         "inet_server_addr",
@@ -111,6 +114,9 @@ DEFAULT_FORBIDDEN_FUNCTIONS: frozenset[str] = frozenset(
 # Prefixos bloqueados: funções administrativas (pg_*), large objects (lo_*),
 # conexões remotas (dblink*), e acesso a arquivos.
 DEFAULT_FORBIDDEN_PREFIXES: tuple[str, ...] = ("pg_", "lo_", "dblink", "file_", "binary_upgrade")
+# Trechos bloqueados em qualquer posição: query_to_xml, table_to_xml, schema_to_xml,
+# database_to_xmlschema, cursor_to_xml... (exportam tabelas/consultas arbitrárias).
+DEFAULT_FORBIDDEN_SUBSTRINGS: tuple[str, ...] = ("_to_xml",)
 
 _SYSTEM_SCHEMAS = frozenset({"pg_catalog", "information_schema"})
 _IDENT_RE = re.compile(r"^[a-z_][a-z0-9_$]*$")
@@ -126,6 +132,7 @@ class SQLValidator:
         max_rows: int = 100,
         forbidden_functions: Iterable[str] = DEFAULT_FORBIDDEN_FUNCTIONS,
         forbidden_prefixes: Iterable[str] = DEFAULT_FORBIDDEN_PREFIXES,
+        forbidden_substrings: Iterable[str] = DEFAULT_FORBIDDEN_SUBSTRINGS,
     ) -> None:
         if max_rows < 1:
             raise ValueError("max_rows deve ser >= 1")
@@ -144,6 +151,7 @@ class SQLValidator:
         self.max_rows = max_rows
         self.forbidden_functions = frozenset(f.lower() for f in forbidden_functions)
         self.forbidden_prefixes = tuple(p.lower() for p in forbidden_prefixes)
+        self.forbidden_substrings = tuple(p.lower() for p in forbidden_substrings)
 
     # ------------------------------------------------------------------ API
     def validate(self, sql: str) -> ValidationResult:
@@ -246,9 +254,6 @@ class SQLValidator:
         return None
 
     def _check_tables(self, tree: exp.Expression) -> ValidationResult | None:
-        cte_names = {
-            cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE) if cte.alias_or_name
-        }
         for table in tree.find_all(exp.Table):
             if isinstance(table.this, exp.Func):
                 continue  # função de tabela (ex.: generate_series): checada em _check_functions
@@ -265,8 +270,8 @@ class SQLValidator:
                 return ValidationResult.reject(
                     Rule.SYSTEM_SCHEMA, f"Acesso a catálogos do sistema não é permitido: {shown}."
                 )
-            if not schema and name in cte_names:
-                continue  # referência a CTE local
+            if not schema and _cte_in_scope(table, name):
+                continue  # referência a uma CTE visível neste ponto da consulta
             if catalog or (schema or self.default_schema, name) not in self.allowed_tables:
                 allowed = ", ".join(sorted(t for _, t in self.allowed_tables))
                 return ValidationResult.reject(
@@ -278,7 +283,11 @@ class SQLValidator:
     def _check_functions(self, tree: exp.Expression) -> ValidationResult | None:
         for func in tree.find_all(exp.Func):
             for name in _function_names(func):
-                if name in self.forbidden_functions or name.startswith(self.forbidden_prefixes):
+                if (
+                    name in self.forbidden_functions
+                    or name.startswith(self.forbidden_prefixes)
+                    or any(part in name for part in self.forbidden_substrings)
+                ):
                     return ValidationResult.reject(
                         Rule.FORBIDDEN_FUNCTION, f"Função não permitida: {name}()."
                     )
@@ -298,10 +307,12 @@ class SQLValidator:
         elif isinstance(current, exp.Fetch):
             value = _int_literal(current.args.get("count"))
 
-        if value is not None and 0 <= value <= self.max_rows:
+        if isinstance(current, exp.Limit) and value is not None and 0 <= value <= self.max_rows:
             return False
-        target.set("limit", exp.Limit(expression=exp.Literal.number(self.max_rows)))
-        return True
+        # FETCH vira sempre LIMIT simples: PERCENT e WITH TIES poderiam passar do teto.
+        rows = value if value is not None and 0 <= value <= self.max_rows else self.max_rows
+        target.set("limit", exp.Limit(expression=exp.Literal.number(rows)))
+        return rows != value
 
 
 # ------------------------------------------------------------------ helpers
@@ -312,6 +323,24 @@ def _ident(node: exp.Expression | None) -> str:
     if isinstance(node, exp.Identifier):
         return node.this if node.quoted else node.this.lower()
     return node.name.lower()
+
+
+def _cte_in_scope(table: exp.Table, name: str) -> bool:
+    """True se `name` é uma CTE definida num WITH que envolve esta referência.
+
+    No PostgreSQL uma CTE só é visível na consulta que a declara (e nas
+    subconsultas dela). Uma CTE declarada dentro de uma subquery não "cobre"
+    uma tabela homônima fora dela.
+    """
+    node: exp.Expression | None = table.parent
+    while node is not None:
+        with_ = node.args.get("with")
+        if isinstance(with_, exp.With):
+            for cte in with_.expressions:
+                if cte.alias_or_name and cte.alias_or_name.lower() == name:
+                    return True
+        node = node.parent
+    return False
 
 
 def _function_names(func: exp.Func) -> set[str]:
