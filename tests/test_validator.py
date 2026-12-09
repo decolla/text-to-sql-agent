@@ -263,6 +263,10 @@ FUNCTIONS = [
     pytest.param("SELECT PG_SLEEP(1)", id="pg-sleep-maiusculo"),
     pytest.param("SELECT nextval('shop.orders_order_id_seq')", id="nextval"),
     pytest.param("SELECT query_to_xml('select 1', true, true, '')", id="query-to-xml"),
+    pytest.param('SELECT "pg_sleep"(1)', id="nome-de-funcao-entre-aspas"),
+    pytest.param("SELECT pg_catalog.pg_sleep(1)", id="funcao-com-schema"),
+    pytest.param("SELECT * FROM orders, LATERAL pg_ls_dir('.') t", id="funcao-em-lateral"),
+    pytest.param("SELECT (SELECT pg_sleep(1))", id="funcao-em-subquery-escalar"),
 ]
 
 
@@ -360,6 +364,7 @@ def test_rejects_empty_input(validator: SQLValidator, sql: str) -> None:
     "sql",
     [pytest.param("SELEC * FRM orders", id="typo"),
      pytest.param("SELECT * FROM orders WHERE (", id="parenteses-aberto"),
+     pytest.param("TABLE orders", id="table-shorthand-nao-suportado"),
      pytest.param("SELECT 'unterminated", id="string-nao-terminada")],
 )
 def test_rejects_invalid_sql(validator: SQLValidator, sql: str) -> None:
