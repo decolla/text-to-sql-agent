@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
       READONLY_PASSWORD: ${READONLY_PASSWORD:?defina READONLY_PASSWORD no .env}
     ports:
-      - "${DB_PORT:-5439}:5432"
+      - "127.0.0.1:${DB_PORT:-5439}:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
