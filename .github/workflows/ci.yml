@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests scripts
+      - run: ruff format --check src tests scripts
+      - run: mypy src
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: shop
+          POSTGRES_USER: shop_admin
+          POSTGRES_PASSWORD: ci-admin
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U shop_admin -d shop"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      # Sem ANTHROPIC_API_KEY: nenhum teste chama o LLM de verdade.
+      DATABASE_URL: postgresql://readonly_agent:ci-readonly@localhost:5432/shop
+      ADMIN_DATABASE_URL: postgresql://shop_admin:ci-admin@localhost:5432/shop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - name: Inicializa o banco com os mesmos scripts do compose
+        env:
+          PGPASSWORD: ci-admin
+          PGHOST: localhost
+          POSTGRES_USER: shop_admin
+          POSTGRES_DB: shop
+          READONLY_PASSWORD: ci-readonly
+        run: |
+          psql -v ON_ERROR_STOP=1 -U shop_admin -d shop -f db/init/01_schema.sql
+          psql -v ON_ERROR_STOP=1 -U shop_admin -d shop -f db/init/02_seed.sql
+          bash db/init/03_readonly_role.sh
+      - name: Testes (unitários + integração com o banco)
+        run: pytest -ra --cov=sqlagent --cov-report=term-missing
+      - name: Cobertura do validador (mínimo 95%)
+        run: pytest tests/test_validator.py -q --cov=sqlagent.validator --cov-fail-under=95
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose build app
+      - run: docker compose up -d --wait db
+      - name: Agente dentro do container (validador + papel readonly, sem LLM)
+        run: |
+          docker compose run --rm app validate "SELECT * FROM orders"
+          if docker compose run --rm app validate "DROP TABLE orders"; then
+            echo "o validador deveria ter bloqueado DROP TABLE" && exit 1
+          fi
+          docker compose run --rm app schema | grep -q "TABLE orders"
+      - run: docker compose down -v
