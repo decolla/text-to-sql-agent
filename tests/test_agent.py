@@ -188,6 +188,7 @@ def test_empty_question() -> None:
             "WITH a AS (SELECT 1) SELECT * FROM a",
         ),
         ("A consulta é: SELECT COUNT(*) FROM orders", "SELECT COUNT(*) FROM orders"),
+        ("select count(*) from orders", "select count(*) from orders"),
         ('{"sql": "SELECT \'{x}\' AS chave"}', "SELECT '{x}' AS chave"),
     ],
 )

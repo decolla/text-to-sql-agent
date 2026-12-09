@@ -322,7 +322,11 @@ class ParsedResponse:
 
 
 _FENCE_RE = re.compile(r"```(?:json|sql|postgresql|postgres)?\s*(.*?)```", re.S | re.I)
-_SQL_START_RE = re.compile(r"\b(WITH|SELECT)\b", re.I)
+# Primeira palavra-chave de instrução SQL (qualquer uma: quem decide é o validador).
+_SQL_START_RE = re.compile(
+    r"\b(WITH|SELECT|INSERT|UPDATE|DELETE|MERGE|DROP|ALTER|TRUNCATE|CREATE|GRANT|REVOKE|"
+    r"COPY|CALL|DO|SET|EXECUTE|VACUUM|EXPLAIN|BEGIN)\b"
+)
 
 
 def parse_llm_response(text: str) -> ParsedResponse:
@@ -343,11 +347,20 @@ def parse_llm_response(text: str) -> ParsedResponse:
         if isinstance(sql, str) and sql.strip():
             return ParsedResponse(sql=sql.strip())
 
-    # Sem JSON: aceita SQL puro (com ou sem cerca), descartando texto antes do SELECT/WITH.
-    for chunk in candidates:
-        match = _SQL_START_RE.search(chunk)
-        if match:
-            return ParsedResponse(sql=chunk[match.start() :].strip())
+    # Sem JSON: um bloco cercado (```sql) é usado INTEIRO — extrair um SELECT de dentro
+    # dele poderia pegar a subquery de um DELETE. Quem decide o que fazer é o validador.
+    fenced = [c for c in candidates[:-1] if c]
+    if fenced:
+        return ParsedResponse(sql=fenced[0])
+    # Resposta que já começa com SQL (em qualquer caixa) é usada inteira.
+    stripped = text.strip()
+    if _SQL_START_RE.match(stripped.upper()):
+        return ParsedResponse(sql=stripped)
+    # Texto puro: descarta a prosa antes da primeira palavra-chave de instrução
+    # (sensível a maiúsculas para não confundir "do"/"set" do português com SQL).
+    match = _SQL_START_RE.search(text)
+    if match:
+        return ParsedResponse(sql=text[match.start() :].strip())
     return ParsedResponse(sql=None)
 
 
