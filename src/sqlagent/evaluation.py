@@ -223,7 +223,8 @@ def to_markdown(report: dict[str, Any]) -> str:
         f"# Avaliação — {meta.get('label', '')}",
         "",
         f"- Data: {meta.get('date', '')}",
-        f"- Provedor/modelo: {meta.get('provider', '')} / {meta.get('model', '')}",
+        f"- Provedor/modelo: {meta.get('provider', '')} / {meta.get('model', '')} "
+        f"(prompt: {meta.get('prompt_variant', 'full')}, esforço: {meta.get('effort', '')})",
         f"- Acurácia geral: **{report['correct']}/{report['total']} "
         f"({report['accuracy']:.0%})**",
         f"- Consultas bloqueadas pelo validador: {report['blocked_queries']} "
@@ -300,6 +301,7 @@ def run_cli(settings: Any, questions_path: Path, out_dir: Path, label: str, mock
         "provider": "mock" if mock else settings.llm_provider,
         "model": agent.llm.model,
         "effort": settings.llm_effort,
+        "prompt_variant": settings.prompt_variant,
         "max_attempts": settings.max_attempts,
         "questions_file": str(questions_path),
     }

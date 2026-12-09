@@ -49,6 +49,16 @@ pg_catalog/information_schema.
 Schema disponível (schema "{schema}", já no search_path):
 {schema_text}"""
 
+# Prompt mínimo, usado só como linha de base na avaliação (ablação): mesmo schema,
+# sem regras de formato, de dialeto, de negócio nem de recusa.
+MINIMAL_SQL_SYSTEM_PROMPT = """\
+Você converte perguntas em português em consultas SQL para PostgreSQL.
+
+Schema (schema "{schema}"):
+{schema_text}"""
+
+PROMPTS = {"full": SQL_SYSTEM_PROMPT, "minimal": MINIMAL_SQL_SYSTEM_PROMPT}
+
 EXPLAIN_SYSTEM_PROMPT = """\
 Você explica resultados de consultas SQL para pessoas não técnicas, em português do \
 Brasil. Seja direto: 1 a 3 frases, citando os números principais (formate dinheiro \
@@ -102,6 +112,7 @@ class TextToSQLAgent:
         max_attempts: int = 3,
         explain_with_llm: bool = True,
         explainer: LLMClient | None = None,
+        prompt_variant: str = "full",
     ) -> None:
         if max_attempts < 1:
             raise ValueError("max_attempts deve ser >= 1")
@@ -111,7 +122,10 @@ class TextToSQLAgent:
         self.executor = executor
         self.max_attempts = max_attempts
         self.explain_with_llm = explain_with_llm
-        self.system_prompt = SQL_SYSTEM_PROMPT.format(
+        if prompt_variant not in PROMPTS:
+            raise ValueError(f"prompt_variant inválido: {prompt_variant!r}")
+        self.prompt_variant = prompt_variant
+        self.system_prompt = PROMPTS[prompt_variant].format(
             max_rows=validator.max_rows,
             schema=validator.default_schema,
             schema_text=schema_text.strip(),

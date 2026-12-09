@@ -204,3 +204,14 @@ def test_template_explanation_formats_values() -> None:
     )
     assert "nenhuma linha" in template_explanation(QueryResult(["a"], []), False)
     assert "2 linhas" in template_explanation(QueryResult(["a", "b"], [(1, 2), (3, 4)]), False)
+
+
+def test_prompt_variants() -> None:
+    agent, _ = make_agent([])
+    assert "answerable" in agent.system_prompt
+    minimal = TextToSQLAgent(ScriptedLLM([]), SQLValidator(ALLOWED, "shop", 10), FakeExecutor(),
+                             SCHEMA, prompt_variant="minimal")
+    assert "answerable" not in minimal.system_prompt and "TABLE orders" in minimal.system_prompt
+    with pytest.raises(ValueError):
+        TextToSQLAgent(ScriptedLLM([]), SQLValidator(ALLOWED, "shop", 10), FakeExecutor(),
+                       SCHEMA, prompt_variant="x")

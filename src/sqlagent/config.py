@@ -33,6 +33,7 @@ class Settings:
     default_schema: str = "shop"
     statement_timeout_ms: int = 5000
     log_level: str = "WARNING"
+    prompt_variant: str = "full"
 
     @classmethod
     def from_env(cls, load_dotenv_file: bool = True) -> Settings:
@@ -57,4 +58,5 @@ class Settings:
             default_schema=os.getenv("DEFAULT_SCHEMA", "shop").strip() or "shop",
             statement_timeout_ms=_int("STATEMENT_TIMEOUT_MS", 5000),
             log_level=os.getenv("LOG_LEVEL", "WARNING").strip().upper() or "WARNING",
+            prompt_variant=os.getenv("PROMPT_VARIANT", "full").strip() or "full",
         )

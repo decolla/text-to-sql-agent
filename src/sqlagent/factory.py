@@ -55,4 +55,5 @@ def build_agent(settings: Settings, llm: LLMClient | None = None) -> TextToSQLAg
         executor=executor,
         schema_text=schema_text,
         max_attempts=settings.max_attempts,
+        prompt_variant=settings.prompt_variant,
     )
