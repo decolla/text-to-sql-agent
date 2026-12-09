@@ -89,3 +89,16 @@ def test_settings_from_env(monkeypatch) -> None:
     s = Settings.from_env(load_dotenv_file=False)
     assert s.allowed_tables == ("shop.orders", "shop.customers")
     assert s.max_rows == 7 and s.max_attempts == 5 and s.llm_provider == "claude-cli"
+
+
+def test_setup_errors_are_reported_without_traceback(monkeypatch) -> None:
+    from sqlagent.llm import LLMError
+
+    def boom(settings):
+        raise LLMError("binário 'claude' não encontrado no PATH")
+
+    monkeypatch.setattr(factory, "build_agent", boom)
+    result = runner.invoke(app, ["ask", "x"])
+    assert result.exit_code == 2
+    assert "binário 'claude' não encontrado" in result.output
+    assert "Traceback" not in result.output

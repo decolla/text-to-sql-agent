@@ -122,3 +122,14 @@ def test_api_key_is_not_in_settings_repr() -> None:
 def test_build_llm_rejects_unknown_provider() -> None:
     with pytest.raises(ValueError):
         build_llm("openai", "m", None, None, 10)
+
+
+def test_anthropic_client_missing_credentials(monkeypatch) -> None:
+    client = AnthropicClient(model="m", api_key="sk-test")
+
+    def create(**kw):
+        raise TypeError('"Could not resolve authentication method. Expected one of api_key"')
+
+    monkeypatch.setattr(client._client.messages, "create", create)
+    with pytest.raises(LLMError, match="ANTHROPIC_API_KEY"):
+        client.complete("s", "p")
