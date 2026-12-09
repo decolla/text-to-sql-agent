@@ -19,6 +19,8 @@ from sqlglot import exp
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_SQL = ROOT / "db" / "init" / "01_schema.sql"
 ER_DOC = ROOT / "docs" / "er-diagram.md"
+README = ROOT / "README.md"
+README_START, README_END = "<!-- ER:START -->", "<!-- ER:END -->"
 
 
 @dataclass
@@ -128,16 +130,33 @@ def render_doc(tables: dict[str, Table]) -> str:
     )
 
 
+def readme_block(tables: dict[str, Table]) -> str:
+    return f"{README_START}\n```mermaid\n{to_mermaid(tables)}\n```\n{README_END}"
+
+
+def update_readme(text: str, tables: dict[str, Table]) -> str:
+    start, end = text.index(README_START), text.index(README_END) + len(README_END)
+    return text[:start] + readme_block(tables) + text[end:]
+
+
 def main(argv: list[str]) -> int:
     tables = parse_schema(SCHEMA_SQL.read_text(encoding="utf-8"))
     doc = render_doc(tables)
     if "--write" in argv:
         ER_DOC.parent.mkdir(exist_ok=True)
         ER_DOC.write_text(doc, encoding="utf-8")
-        print(f"wrote {ER_DOC}")
+        README.write_text(
+            update_readme(README.read_text(encoding="utf-8"), tables), encoding="utf-8"
+        )
+        print(f"wrote {ER_DOC} and README.md")
     elif "--check" in argv:
-        if not ER_DOC.exists() or ER_DOC.read_text(encoding="utf-8") != doc:
-            print("docs/er-diagram.md desatualizado: rode scripts/er_diagram.py --write")
+        readme = README.read_text(encoding="utf-8")
+        if (
+            not ER_DOC.exists()
+            or ER_DOC.read_text(encoding="utf-8") != doc
+            or readme_block(tables) not in readme
+        ):
+            print("DER desatualizado: rode scripts/er_diagram.py --write")
             return 1
         print("DER em dia com o schema")
     else:

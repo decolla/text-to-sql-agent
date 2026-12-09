@@ -36,6 +36,11 @@ def test_er_doc_is_up_to_date_with_ddl() -> None:
     )
 
 
+def test_readme_embeds_the_same_er_diagram() -> None:
+    tables = er.parse_schema(er.SCHEMA_SQL.read_text(encoding="utf-8"))
+    assert er.readme_block(tables) in er.README.read_text(encoding="utf-8")
+
+
 def test_er_doc_matches_ddl_structure() -> None:
     tables = er.parse_schema(er.SCHEMA_SQL.read_text(encoding="utf-8"))
     doc_tables, doc_rels = _parse_mermaid(er.ER_DOC.read_text(encoding="utf-8"))
