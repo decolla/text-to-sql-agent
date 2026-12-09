@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hmac
+import os
 from functools import lru_cache
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from .agent import TextToSQLAgent
@@ -27,12 +29,22 @@ def get_agent() -> TextToSQLAgent:
     return build_agent(settings)
 
 
+def require_token(authorization: Annotated[str | None, Header()] = None) -> None:
+    """Se API_TOKEN estiver definido, exige `Authorization: Bearer <token>`."""
+    expected = os.getenv("API_TOKEN", "")
+    if not expected:
+        return
+    given = (authorization or "").removeprefix("Bearer ").strip()
+    if not hmac.compare_digest(given.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="token inválido")
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/ask")
+@app.post("/ask", dependencies=[Depends(require_token)])
 def ask(req: AskRequest) -> dict[str, Any]:
     resp = get_agent().ask(req.question)
     data = resp.to_dict()

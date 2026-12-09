@@ -137,7 +137,8 @@ def evaluate(
 
 @app.command()
 def serve(
-    host: str = "0.0.0.0",  # noqa: S104 - container
+    host: Annotated[str, typer.Option(help="Interface (use 0.0.0.0 só em container).")] = (
+        "127.0.0.1"),
     port: int = 8000,
 ) -> None:
     """Sobe a API HTTP mínima (POST /ask)."""
