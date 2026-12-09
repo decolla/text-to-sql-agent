@@ -317,7 +317,8 @@ def _ident(node: exp.Expression | None) -> str:
 def _function_names(func: exp.Func) -> set[str]:
     names = set()
     if isinstance(func, exp.Anonymous):
-        names.add(str(func.this).lower())
+        # `func.name` já vem sem aspas: "pg_sleep"(1) também é pg_sleep.
+        names.add(func.name.lower())
     else:
         names.add(func.sql_name().lower())
         try:
