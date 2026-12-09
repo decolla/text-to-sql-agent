@@ -427,3 +427,61 @@ def test_validator_rejects_invalid_config() -> None:
         SQLValidator(allowed_tables=ALLOWED, default_schema="shop", max_rows=0)
     with pytest.raises(ValueError):
         SQLValidator(allowed_tables={"orders"}, default_schema="shop", max_rows=10)
+
+
+# ---------------------------------------------------------------------------
+# Regressões encontradas em revisão de segurança
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "sql",
+    [pytest.param("SELECT ts_stat('SELECT to_tsvector(passwd) FROM pg_shadow')", id="ts-stat"),
+     pytest.param("SELECT ts_rewrite('a'::tsquery, 'SELECT * FROM secrets')", id="ts-rewrite"),
+     pytest.param("SELECT table_to_xml('secrets', true, true, '')", id="table-to-xml"),
+     pytest.param("SELECT schema_to_xml('public', true, true, '')", id="schema-to-xml"),
+     pytest.param("SELECT database_to_xmlschema(true, true, '')", id="database-to-xmlschema"),
+     pytest.param("SELECT * FROM crosstab('SELECT * FROM secrets') AS t(a text)", id="crosstab"),
+     pytest.param("SELECT * FROM connectby('secrets', 'id', 'parent', '1', 0) AS t(a int)",
+                  id="connectby")],
+)
+def test_rejects_functions_that_run_sql_strings(validator: SQLValidator, sql: str) -> None:
+    result = validator.validate(sql)
+    assert not result.ok
+    assert result.rule == Rule.FORBIDDEN_FUNCTION
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [pytest.param("SELECT * FROM (WITH secrets AS (SELECT 1) SELECT 1) x, secrets",
+                  id="cte-de-subquery-nao-vale-fora"),
+     pytest.param("WITH a AS (SELECT * FROM (WITH secrets AS (SELECT 1) SELECT 1) s) "
+                  "SELECT * FROM a, secrets", id="cte-aninhada-em-cte"),
+     pytest.param("SELECT * FROM orders WHERE EXISTS "
+                  "(WITH users AS (SELECT 1) SELECT 1) AND EXISTS (SELECT 1 FROM users)",
+                  id="cte-em-subquery-irma")],
+)
+def test_cte_names_only_shadow_tables_in_their_scope(validator: SQLValidator, sql: str) -> None:
+    result = validator.validate(sql)
+    assert not result.ok
+    assert result.rule == Rule.TABLE_NOT_ALLOWED
+
+
+def test_cte_is_visible_inside_its_own_subqueries(validator: SQLValidator) -> None:
+    sql = ("WITH big AS (SELECT customer_id FROM orders GROUP BY 1 HAVING COUNT(*) > 5), "
+           "names AS (SELECT full_name FROM customers WHERE customer_id IN "
+           "(SELECT customer_id FROM big)) SELECT * FROM names")
+    assert validator.validate(sql).ok
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [pytest.param("SELECT * FROM orders FETCH FIRST 50 PERCENT ROWS ONLY", id="fetch-percent"),
+     pytest.param("SELECT * FROM orders ORDER BY status FETCH FIRST 5 ROWS WITH TIES",
+                  id="fetch-with-ties"),
+     pytest.param("SELECT * FROM orders FETCH FIRST 10 ROWS ONLY", id="fetch-simples")],
+)
+def test_fetch_is_rewritten_to_plain_limit(validator: SQLValidator, sql: str) -> None:
+    result = validator.validate(sql)
+    assert result.ok
+    out = (result.sql or "").upper()
+    assert "FETCH" not in out and "PERCENT" not in out and "TIES" not in out
+    assert (limit_of(result.sql or "") or 0) <= 100
