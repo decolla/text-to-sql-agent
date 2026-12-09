@@ -1,0 +1,26 @@
+# Override opcional: usa o Claude Code CLI (`claude -p`) do HOST como provedor de LLM,
+# para quem tem assinatura do Claude (Pro/Max) e não tem ANTHROPIC_API_KEY.
+#
+#   make ask-cli Q="Quantos pedidos foram cancelados?"
+#   # ou
+#   HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose -f docker-compose.yml \
+#     -f docker-compose.claude-cli.yml run --rm app ask "..."
+#
+# Monta (somente leitura) o binário do CLI e uma CÓPIA temporária da credencial.
+# Nada disso é versionado nem vai para a imagem.
+services:
+  app:
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      LLM_PROVIDER: claude-cli
+      HOME: /home/claude
+    tmpfs:
+      - /home/claude:uid=${HOST_UID:-1000},gid=${HOST_GID:-1000},mode=0700
+    volumes:
+      - ${CLAUDE_BIN:-${HOME}/.local/bin/claude}:/usr/local/bin/claude:ro
+      - ${HOME}/.claude/.credentials.json:/run/claude/credentials.json:ro
+    entrypoint:
+      - sh
+      - -c
+      - mkdir -p "$$HOME/.claude" && cp /run/claude/credentials.json "$$HOME/.claude/.credentials.json" && exec python -m sqlagent "$$@"
+      - sqlagent
