@@ -51,3 +51,5 @@ def test_optional_token(client: TestClient, monkeypatch) -> None:
     assert client.post("/ask", json={"question": "x"}).status_code == 401
     ok = client.post("/ask", json={"question": "x"}, headers={"Authorization": "Bearer s3cr3t"})
     assert ok.status_code == 200
+    wrong_scheme = client.post("/ask", json={"question": "x"}, headers={"Authorization": "s3cr3t"})
+    assert wrong_scheme.status_code == 401

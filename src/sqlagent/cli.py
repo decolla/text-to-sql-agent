@@ -167,8 +167,17 @@ def serve(
     port: int = 8000,
 ) -> None:
     """Sobe a API HTTP mínima (POST /ask)."""
+    import os
+
     import uvicorn
 
+    if host not in ("127.0.0.1", "localhost", "::1") and not os.getenv("API_TOKEN"):
+        typer.secho(
+            f"AVISO: API em {host} sem API_TOKEN: qualquer cliente que alcance a porta pode "
+            "consultar o banco. Defina API_TOKEN ou publique a porta só em 127.0.0.1.",
+            fg="yellow",
+            err=True,
+        )
     uvicorn.run("sqlagent.api:app", host=host, port=port)
 
 

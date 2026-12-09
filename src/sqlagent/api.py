@@ -34,8 +34,8 @@ def require_token(authorization: Annotated[str | None, Header()] = None) -> None
     expected = os.getenv("API_TOKEN", "")
     if not expected:
         return
-    given = (authorization or "").removeprefix("Bearer ").strip()
-    if not hmac.compare_digest(given.encode(), expected.encode()):
+    scheme, _, given = (authorization or "").partition(" ")
+    if scheme != "Bearer" or not hmac.compare_digest(given.strip().encode(), expected.encode()):
         raise HTTPException(status_code=401, detail="token inválido")
 
 
