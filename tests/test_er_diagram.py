@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import re
+import sys
 from pathlib import Path
 
 import psycopg
@@ -14,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("er_diagram", ROOT / "scripts" / "er_diagram.py")
 assert _spec and _spec.loader
 er = importlib.util.module_from_spec(_spec)
+sys.modules["er_diagram"] = er  # necessário para @dataclass
 _spec.loader.exec_module(er)
 
 
