@@ -65,6 +65,14 @@ class AnthropicClient:
             raise LLMError(f"erro da API Anthropic (HTTP {err.status_code})") from err
         except self._anthropic.APIConnectionError as err:
             raise LLMError("falha de conexão com a API Anthropic") from err
+        except TypeError as err:
+            # O SDK só descobre a falta de credencial na hora da chamada.
+            if "authentication" not in str(err):
+                raise
+            raise LLMError(
+                "nenhuma credencial da Anthropic encontrada: defina ANTHROPIC_API_KEY no .env "
+                "(ou use LLM_PROVIDER=claude-cli)"
+            ) from err
 
         if response.stop_reason == "refusal":
             raise LLMError("o modelo recusou a solicitação")

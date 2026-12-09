@@ -30,6 +30,23 @@ def _settings() -> Settings:
     return settings
 
 
+def _build(builder: Any, settings: Settings) -> Any:
+    """Constrói o agente transformando erros de configuração em mensagens curtas."""
+    import psycopg
+
+    from .db import UnsafeConnectionError
+    from .llm import LLMError
+
+    try:
+        return builder(settings)
+    except (LLMError, UnsafeConnectionError, ValueError) as err:
+        typer.secho(f"Erro de configuração: {err}", fg="red", err=True)
+    except psycopg.OperationalError as err:
+        first = str(err).strip().splitlines()[0] if str(err).strip() else "sem detalhes"
+        typer.secho(f"Não foi possível conectar ao banco: {first}", fg="red", err=True)
+    raise typer.Exit(2)
+
+
 def _table(columns: list[str], rows: list[list[Any]], max_rows: int = 20) -> str:
     shown = [[format_value(v) if v is not None else "∅" for v in r] for r in rows[:max_rows]]
     widths = [len(c) for c in columns]
@@ -85,9 +102,9 @@ def ask(
     ] = False,
 ) -> None:
     """Responde uma pergunta (ou abre o modo interativo com -i)."""
-    from .factory import build_agent
+    from . import factory
 
-    agent = build_agent(_settings())
+    agent = _build(factory.build_agent, _settings())
     if question and not interactive:
         _print(agent.ask(question), show_sql, as_json)
         return
