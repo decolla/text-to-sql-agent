@@ -485,3 +485,31 @@ def test_fetch_is_rewritten_to_plain_limit(validator: SQLValidator, sql: str) ->
     out = (result.sql or "").upper()
     assert "FETCH" not in out and "PERCENT" not in out and "TIES" not in out
     assert (limit_of(result.sql or "") or 0) <= 100
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [pytest.param('WITH "Secrets" AS (SELECT 1) SELECT * FROM secrets',
+                  id="cte-entre-aspas-com-caixa-diferente"),
+     pytest.param("WITH a AS (SELECT * FROM secrets), secrets AS (SELECT 1) SELECT * FROM a",
+                  id="cte-posterior-nao-e-visivel"),
+     pytest.param("WITH secrets AS (SELECT * FROM secrets) SELECT * FROM secrets",
+                  id="auto-referencia-sem-recursive")],
+)
+def test_cte_visibility_matches_postgres(validator: SQLValidator, sql: str) -> None:
+    result = validator.validate(sql)
+    assert not result.ok
+    assert result.rule == Rule.TABLE_NOT_ALLOWED
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [pytest.param('WITH "Top" AS (SELECT 1 AS x) SELECT * FROM "Top"', id="cte-aspas-coerente"),
+     pytest.param("WITH Top AS (SELECT 1 AS x) SELECT * FROM TOP", id="cte-sem-aspas-caixa"),
+     pytest.param("WITH a AS (SELECT 1 AS x), b AS (SELECT * FROM a) SELECT * FROM b",
+                  id="cte-anterior-visivel"),
+     pytest.param("WITH RECURSIVE t(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM t WHERE n < 3) "
+                  "SELECT * FROM t", id="cte-recursiva")],
+)
+def test_cte_visibility_valid_cases(validator: SQLValidator, sql: str) -> None:
+    assert validator.validate(sql).ok
