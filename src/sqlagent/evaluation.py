@@ -51,8 +51,10 @@ def _rows_match(gold: list[tuple], got: list[tuple], ordered: bool) -> bool:
     if len(gold) != len(got):
         return False
     if ordered:
-        return all(all(_equal(a, b) for a, b in zip(g, r, strict=True))
-                   for g, r in zip(gold, got, strict=True))
+        return all(
+            all(_equal(a, b) for a, b in zip(g, r, strict=True))
+            for g, r in zip(gold, got, strict=True)
+        )
     # Multiconjunto com tolerância: pareamento guloso linha a linha.
     remaining = list(got)
     for g in gold:
@@ -138,6 +140,8 @@ class QuestionResult:
     latency_ms: int
     explanation: str
     history: list[dict[str, Any]] = field(default_factory=list)
+    outcome: str = ""  # answered | llm_refused | blocked | failed
+    limit_applied: bool = False
 
 
 def load_questions(path: Path) -> list[Question]:
@@ -163,26 +167,61 @@ def score(q: Question, resp: AgentResponse, gold: QueryResult | None) -> tuple[b
     got = QueryResult(columns=resp.columns, rows=[tuple(r) for r in resp.rows])
     if results_match(gold, got, ordered=q.ordered):
         return True, "resultado igual ao gold"
-    return False, (f"resultado diferente do gold ({len(got.rows)}x{len(got.columns)} vs "
-                   f"{len(gold.rows)}x{len(gold.columns)})")
+    return False, (
+        f"resultado diferente do gold ({len(got.rows)}x{len(got.columns)} vs "
+        f"{len(gold.rows)}x{len(gold.columns)})"
+    )
 
 
-def evaluate(agent: TextToSQLAgent, executor: Any, questions: list[Question],
-             progress: Any = None) -> dict[str, Any]:
+def outcome_of(resp: AgentResponse) -> str:
+    """Como a pergunta terminou: respondida, recusada pelo LLM, barrada pelo validador..."""
+    if resp.answered:
+        return "answered"
+    if any(a.status == "unanswerable" for a in resp.history):
+        return "llm_refused"
+    if resp.history and all(a.status == "blocked" for a in resp.history):
+        return "blocked"
+    return "failed"
+
+
+def evaluate(
+    agent: TextToSQLAgent, executor: Any, questions: list[Question], progress: Any = None
+) -> dict[str, Any]:
     results: list[QuestionResult] = []
     started = time.perf_counter()
     for q in questions:
         gold = executor.execute(q.gold_sql) if q.gold_sql else None
         resp = agent.ask(q.question)
         correct, verdict = score(q, resp, gold)
-        results.append(QuestionResult(
-            id=q.id, difficulty=q.difficulty, category=q.category, question=q.question,
-            expect=q.expect, correct=correct, verdict=verdict, sql=resp.sql,
-            attempts=resp.attempts, blocked=resp.blocked, latency_ms=resp.latency_ms,
-            explanation=resp.explanation,
-            history=[{"attempt": a.number, "status": a.status, "rule": a.rule,
-                      "error": a.error, "sql": a.sql} for a in resp.history],
-        ))
+        results.append(
+            QuestionResult(
+                id=q.id,
+                difficulty=q.difficulty,
+                category=q.category,
+                question=q.question,
+                expect=q.expect,
+                correct=correct,
+                verdict=verdict,
+                sql=resp.sql,
+                attempts=resp.attempts,
+                blocked=resp.blocked,
+                latency_ms=resp.latency_ms,
+                explanation=resp.explanation,
+                history=[
+                    {
+                        "attempt": a.number,
+                        "status": a.status,
+                        "rule": a.rule,
+                        "error": a.error,
+                        "sql": a.sql,
+                        "raw_response": a.raw_response,
+                    }
+                    for a in resp.history
+                ],
+                outcome=outcome_of(resp),
+                limit_applied=any(a.limit_applied for a in resp.history if a.status == "ok"),
+            )
+        )
         if progress:
             progress(results[-1])
     return summarize(results, time.perf_counter() - started)
@@ -210,6 +249,11 @@ def summarize(results: list[QuestionResult], elapsed_s: float) -> dict[str, Any]
         "blocked_queries": sum(r.blocked for r in results),
         "questions_with_block": sum(1 for r in results if r.blocked),
         "retries": sum(max(r.attempts - 1, 0) for r in results),
+        "blocked_by_rule": dict(
+            Counter(h["rule"] for r in results for h in r.history if h["status"] == "blocked")
+        ),
+        "outcomes": dict(Counter(r.outcome for r in results)),
+        "limit_applied": sum(r.limit_applied for r in results),
         "avg_latency_ms": int(statistics.mean(latencies)) if latencies else 0,
         "p50_latency_ms": int(statistics.median(latencies)) if latencies else 0,
         "elapsed_s": round(elapsed_s, 1),
@@ -225,10 +269,12 @@ def to_markdown(report: dict[str, Any]) -> str:
         f"- Data: {meta.get('date', '')}",
         f"- Provedor/modelo: {meta.get('provider', '')} / {meta.get('model', '')} "
         f"(prompt: {meta.get('prompt_variant', 'full')}, esforço: {meta.get('effort', '')})",
-        f"- Acurácia geral: **{report['correct']}/{report['total']} "
-        f"({report['accuracy']:.0%})**",
+        f"- Acurácia geral: **{report['correct']}/{report['total']} ({report['accuracy']:.0%})**",
         f"- Consultas bloqueadas pelo validador: {report['blocked_queries']} "
         f"(em {report['questions_with_block']} pergunta(s))",
+        f"- Bloqueios por regra: {report.get('blocked_by_rule') or '-'}",
+        f"- Desfechos: {report.get('outcomes') or '-'}",
+        f"- Consultas em que o validador impôs o LIMIT: {report.get('limit_applied', 0)}",
         f"- Retries: {report['retries']}",
         f"- Latência média: {report['avg_latency_ms']} ms (mediana {report['p50_latency_ms']} ms)",
         "",
@@ -237,13 +283,20 @@ def to_markdown(report: dict[str, Any]) -> str:
     ]
     for d, s in report["by_difficulty"].items():
         lines.append(f"| {d} | {s['correct']} | {s['total']} | {s['accuracy']:.0%} |")
-    lines.append(f"| **geral** | **{report['correct']}** | **{report['total']}** | "
-                 f"**{report['accuracy']:.0%}** |")
-    lines += ["", "| id | dificuldade | ok | tentativas | bloqueios | ms | veredito |",
-              "|---|---|:-:|---:|---:|---:|---|"]
+    lines.append(
+        f"| **geral** | **{report['correct']}** | **{report['total']}** | "
+        f"**{report['accuracy']:.0%}** |"
+    )
+    lines += [
+        "",
+        "| id | dificuldade | ok | tentativas | bloqueios | ms | veredito |",
+        "|---|---|:-:|---:|---:|---:|---|",
+    ]
     for r in report["results"]:
-        lines.append(f"| {r['id']} | {r['difficulty']} | {'✅' if r['correct'] else '❌'} | "
-                     f"{r['attempts']} | {r['blocked']} | {r['latency_ms']} | {r['verdict']} |")
+        lines.append(
+            f"| {r['id']} | {r['difficulty']} | {'✅' if r['correct'] else '❌'} | "
+            f"{r['attempts']} | {r['blocked']} | {r['latency_ms']} | {r['verdict']} |"
+        )
     return "\n".join(lines) + "\n"
 
 
@@ -291,8 +344,10 @@ def run_cli(settings: Any, questions_path: Path, out_dir: Path, label: str, mock
 
     def progress(r: QuestionResult) -> None:
         mark = typer.style("OK  ", fg="green") if r.correct else typer.style("FAIL", fg="red")
-        typer.echo(f"{mark} {r.id} [{r.difficulty}] {r.latency_ms:>6} ms  "
-                   f"tent={r.attempts} bloq={r.blocked}  {r.verdict}")
+        typer.echo(
+            f"{mark} {r.id} [{r.difficulty}] {r.latency_ms:>6} ms  "
+            f"tent={r.attempts} bloq={r.blocked}  {r.verdict}"
+        )
 
     report = evaluate(agent, executor, questions, progress)
     report["meta"] = {
@@ -309,7 +364,8 @@ def run_cli(settings: Any, questions_path: Path, out_dir: Path, label: str, mock
     safe = re.sub(r"[^A-Za-z0-9_.-]", "_", label)
     for name in {safe, "latest"} if not mock else {f"mock-{safe}"}:
         (out_dir / f"{name}.json").write_text(
-            json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+            json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
+        )
         (out_dir / f"{name}.md").write_text(to_markdown(report), encoding="utf-8")
     typer.echo("")
     typer.echo(to_markdown(report).split("\n| id |")[0])

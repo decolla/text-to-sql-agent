@@ -62,7 +62,8 @@ PROMPTS = {"full": SQL_SYSTEM_PROMPT, "minimal": MINIMAL_SQL_SYSTEM_PROMPT}
 EXPLAIN_SYSTEM_PROMPT = """\
 Você explica resultados de consultas SQL para pessoas não técnicas, em português do \
 Brasil. Seja direto: 1 a 3 frases, citando os números principais (formate dinheiro \
-como R$ 1.234,56). Texto puro, sem markdown. Não mostre SQL, não invente dados que não estão no resultado e, \
+como R$ 1.234,56). Texto puro, sem markdown. Não mostre SQL, não invente dados \
+que não estão no resultado e, \
 se o resultado foi truncado pelo limite de linhas, mencione isso."""
 
 
@@ -78,6 +79,7 @@ class Attempt:
     status: str  # ok | blocked | execution_error | parse_error | unanswerable | llm_error
     rule: str | None = None
     error: str | None = None
+    limit_applied: bool = False  # o validador adicionou/reduziu o LIMIT
 
 
 @dataclass
@@ -151,18 +153,25 @@ class TextToSQLAgent:
 
             parsed = parse_llm_response(raw)
             if parsed.unanswerable:
-                history.append(
-                    Attempt(number, raw, None, "unanswerable", error=parsed.reason)
-                )
+                history.append(Attempt(number, raw, None, "unanswerable", error=parsed.reason))
                 reason = parsed.reason or "a pergunta não pode ser respondida com os dados."
                 return self._finish(
-                    question, history, None, None,
-                    f"Não consigo responder com os dados disponíveis: {reason}", started,
+                    question,
+                    history,
+                    None,
+                    None,
+                    f"Não consigo responder com os dados disponíveis: {reason}",
+                    started,
                 )
             if not parsed.sql:
                 history.append(
-                    Attempt(number, raw, None, "parse_error",
-                            error="a resposta não continha SQL no formato JSON pedido")
+                    Attempt(
+                        number,
+                        raw,
+                        None,
+                        "parse_error",
+                        error="a resposta não continha SQL no formato JSON pedido",
+                    )
                 )
                 continue
 
@@ -170,9 +179,14 @@ class TextToSQLAgent:
             if not verdict.ok or verdict.sql is None:
                 logger.info("SQL bloqueado (%s): %s", verdict.rule, verdict.reason)
                 history.append(
-                    Attempt(number, raw, parsed.sql, "blocked",
-                            rule=verdict.rule.value if verdict.rule else None,
-                            error=verdict.reason)
+                    Attempt(
+                        number,
+                        raw,
+                        parsed.sql,
+                        "blocked",
+                        rule=verdict.rule.value if verdict.rule else None,
+                        error=verdict.reason,
+                    )
                 )
                 continue
 
@@ -181,20 +195,27 @@ class TextToSQLAgent:
             except QueryExecutionError as err:
                 logger.info("erro de execução: %s", err)
                 history.append(
-                    Attempt(number, raw, verdict.sql, "execution_error", error=str(err))
+                    Attempt(
+                        number,
+                        raw,
+                        verdict.sql,
+                        "execution_error",
+                        error=str(err),
+                        limit_applied=verdict.limit_applied,
+                    )
                 )
                 continue
 
-            history.append(Attempt(number, raw, verdict.sql, "ok"))
+            history.append(
+                Attempt(number, raw, verdict.sql, "ok", limit_applied=verdict.limit_applied)
+            )
             truncated = len(result.rows) >= self.validator.max_rows
             explanation = self._explain(question, verdict.sql, result, truncated)
             return self._finish(
                 question, history, verdict.sql, result, explanation, started, truncated
             )
 
-        return self._finish(
-            question, history, None, None, self._failure_message(history), started
-        )
+        return self._finish(question, history, None, None, self._failure_message(history), started)
 
     # -------------------------------------------------------------- helpers
     @staticmethod
@@ -211,8 +232,10 @@ class TextToSQLAgent:
 
     def _explain(self, question: str, sql: str, result: QueryResult, truncated: bool) -> str:
         if self.explain_with_llm:
-            preview = [dict(zip(result.columns, map(to_jsonable, r), strict=False))
-                       for r in result.rows[:30]]
+            preview = [
+                dict(zip(result.columns, map(to_jsonable, r), strict=False))
+                for r in result.rows[:30]
+            ]
             prompt = (
                 f"Pergunta: {question}\n"
                 f"Linhas retornadas: {len(result.rows)}"
@@ -229,9 +252,11 @@ class TextToSQLAgent:
     def _failure_message(history: list[Attempt]) -> str:
         blocked = [a for a in history if a.status == "blocked"]
         if blocked and all(a.status == "blocked" for a in history):
-            return ("Não executei nenhuma consulta: todas as tentativas foram bloqueadas pelo "
-                    f"validador de segurança (último motivo: {blocked[-1].error}). "
-                    "Este agente só faz consultas de leitura.")
+            return (
+                "Não executei nenhuma consulta: todas as tentativas foram bloqueadas pelo "
+                f"validador de segurança (último motivo: {blocked[-1].error}). "
+                "Este agente só faz consultas de leitura."
+            )
         if history and all(a.status == "llm_error" for a in history):
             return f"Não foi possível falar com o modelo de linguagem: {history[-1].error}"
         last = history[-1].error if history else "sem detalhes"
@@ -287,8 +312,9 @@ def parse_llm_response(text: str) -> ParsedResponse:
         if obj is None:
             continue
         if obj.get("answerable") is False:
-            return ParsedResponse(sql=None, unanswerable=True,
-                                  reason=str(obj.get("reason") or "").strip() or None)
+            return ParsedResponse(
+                sql=None, unanswerable=True, reason=str(obj.get("reason") or "").strip() or None
+            )
         sql = obj.get("sql")
         if isinstance(sql, str) and sql.strip():
             return ParsedResponse(sql=sql.strip())
@@ -297,7 +323,7 @@ def parse_llm_response(text: str) -> ParsedResponse:
     for chunk in candidates:
         match = _SQL_START_RE.search(chunk)
         if match:
-            return ParsedResponse(sql=chunk[match.start():].strip())
+            return ParsedResponse(sql=chunk[match.start() :].strip())
     return ParsedResponse(sql=None)
 
 

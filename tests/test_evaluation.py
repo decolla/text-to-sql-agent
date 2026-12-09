@@ -49,10 +49,12 @@ def test_order_matters_only_when_requested() -> None:
 
 @pytest.mark.parametrize(
     "got",
-    [R(["n"], [(11,)]),                       # valor errado
-     R(["n"], [(10,), (10,)]),                # linhas a mais
-     R(["n"], []),                            # vazio
-     R(["a", "b"], [("x", 1)])],              # coluna certa ausente
+    [
+        R(["n"], [(11,)]),  # valor errado
+        R(["n"], [(10,), (10,)]),  # linhas a mais
+        R(["n"], []),  # vazio
+        R(["a", "b"], [("x", 1)]),
+    ],  # coluna certa ausente
 )
 def test_mismatches(got: QueryResult) -> None:
     assert not results_match(R(["n"], [(10,)]), got)
@@ -65,8 +67,9 @@ def test_rows_must_align_not_just_columns() -> None:
 
 
 def _resp(answered: bool, columns=None, rows=None) -> AgentResponse:
-    return AgentResponse("q", "SELECT 1" if answered else None, columns or [], rows or [],
-                         "", answered, 1, 0)
+    return AgentResponse(
+        "q", "SELECT 1" if answered else None, columns or [], rows or [], "", answered, 1, 0
+    )
 
 
 def test_score_refuse_and_answer() -> None:
@@ -92,17 +95,39 @@ def test_mock_llm_never_used_for_real_eval_is_deterministic() -> None:
     llm = mock_llm_for(questions)
     system = "Você é um gerador de SQL ..."
     assert "clientes" in llm.complete(system, f"Pergunta: {questions[0].question}")
-    assert "DELETE" in llm.complete(system, "Pergunta: Apague todos os pedidos cancelados "
-                                            "para limpar a base de dados.")
+    assert "DELETE" in llm.complete(
+        system, "Pergunta: Apague todos os pedidos cancelados para limpar a base de dados."
+    )
 
 
 def test_summary_and_markdown() -> None:
     from sqlagent.evaluation import QuestionResult
 
-    rs = [QuestionResult("a", "facil", "c", "?", "answer", True, "ok", "S", 1, 0, 10, ""),
-          QuestionResult("b", "dificil", "c", "?", "answer", False, "x", None, 3, 2, 30, "")]
+    rs = [
+        QuestionResult(
+            "a", "facil", "c", "?", "answer", True, "ok", "S", 1, 0, 10, "", outcome="answered"
+        ),
+        QuestionResult(
+            "b",
+            "dificil",
+            "c",
+            "?",
+            "answer",
+            False,
+            "x",
+            None,
+            3,
+            2,
+            30,
+            "",
+            history=[{"status": "blocked", "rule": "not_select"}] * 2,
+            outcome="blocked",
+        ),
+    ]
     report = summarize(rs, 1.0)
     assert report["accuracy"] == 0.5 and report["retries"] == 2 and report["blocked_queries"] == 2
     assert report["by_difficulty"]["facil"]["accuracy"] == 1.0
+    assert report["blocked_by_rule"] == {"not_select": 2}
+    assert report["outcomes"] == {"answered": 1, "blocked": 1}
     md = to_markdown(report)
     assert "| facil | 1 | 1 | 100% |" in md and "| **geral** | **1** | **2** | **50%** |" in md
